@@ -111,7 +111,7 @@ export default function App() {
         ) : tab === 'prehlad' ? (
           <Prehlad data={data} onTab={setTab} />
         ) : tab === 'kategorie' ? (
-          <Kategorie data={data} />
+          <Kategorie data={data} onZapisane={poZapise} />
         ) : tab === 'prognoza' ? (
           <Prognoza data={data} />
         ) : (

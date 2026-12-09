@@ -1223,7 +1223,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Overi Google prihlasenie z appky a zjednoti vstup do rovnakeho tvaru ako z Telegramu.\n// >>> SEM VLOZ svoj Google OAuth Client ID (z Google Cloud Console) <<<\nconst GOOGLE_CLIENT_ID = '230492077321-5oa7d4mcsdsu5dfh48h62a13qf4b0qbi.apps.googleusercontent.com';\n\nconst jePrehlad = $('Webhook - App prehlad').isExecuted;\nconst wh = jePrehlad ? $('Webhook - App prehlad').first().json : $('Webhook - App zaznam').first().json;\nconst body = wh.body || {};\nconst t = $json || {};\n\nconst prihlasenyOk =\n  t.aud === GOOGLE_CLIENT_ID &&\n  (t.email_verified === true || t.email_verified === 'true') &&\n  Number(t.exp) * 1000 > Date.now();\n\nreturn [{\n  json: {\n    zdroj: 'app',\n    akcia: jePrehlad ? 'prehlad' : 'zaznam',\n    prihlasenyOk,\n    email: prihlasenyOk ? String(t.email).toLowerCase() : null,\n    chatId: null,\n    text: String(body.text || '').trim(),\n    caption: String(body.caption || '').trim(),\n    ucetApp: body.ucet || null,\n    jeFoto: !!body.image,\n    fileId: null,\n  },\n}];"
+        "jsCode": "// Overi Google prihlasenie z appky a zjednoti vstup do rovnakeho tvaru ako z Telegramu.\n// >>> SEM VLOZ svoj Google OAuth Client ID (z Google Cloud Console) <<<\nconst GOOGLE_CLIENT_ID = '230492077321-5oa7d4mcsdsu5dfh48h62a13qf4b0qbi.apps.googleusercontent.com';\n\nconst jePrehlad = $('Webhook - App prehlad').isExecuted;\nconst wh = jePrehlad ? $('Webhook - App prehlad').first().json : $('Webhook - App zaznam').first().json;\nconst body = wh.body || {};\nconst t = $json || {};\n\nconst prihlasenyOk =\n  t.aud === GOOGLE_CLIENT_ID &&\n  (t.email_verified === true || t.email_verified === 'true') &&\n  Number(t.exp) * 1000 > Date.now();\n\nreturn [{\n  json: {\n    zdroj: 'app',\n    akcia: jePrehlad ? 'prehlad' : (body.akcia === 'zmazat' ? 'zmazat' : 'zaznam'),\n    zmazat: body.akcia === 'zmazat' ? { harok: body.harok === 'prijmy' ? 'prijmy' : 'vydavky', riadky: Array.isArray(body.riadky) ? body.riadky.slice(0, 200) : [], popis: String(body.popis || '') } : null,\n    prihlasenyOk,\n    email: prihlasenyOk ? String(t.email).toLowerCase() : null,\n    chatId: null,\n    text: String(body.text || '').trim(),\n    caption: String(body.caption || '').trim(),\n    ucetApp: body.ucet || null,\n    jeFoto: !!body.image,\n    fileId: null,\n  },\n}];"
       },
       "id": "1c134b24-0734-4e72-bb52-96c1ddaf2dfd",
       "name": "Normalizovat vstup (App)",
@@ -1488,7 +1488,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Z hárkov používateľa poskladá dáta pre všetky obrazovky appky.\n// Vstup: odpoveď Google Sheets API batchGet (4 rozsahy v poradí: Výdavky, Príjmy, Súhrn účtov, Prehľad).\nconst vstup = $('Najst pouzivatela').first().json;\nconst vr = $json.valueRanges || [];\n\nconst round2 = (n) => Math.round(n * 100) / 100;\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  if (v == null || v === '') return 0;\n  const s = String(v).replace(/\\s| /g, '').replace(/Kč|€|CZK|EUR/gi, '').replace(',', '.');\n  const n = parseFloat(s);\n  return isNaN(n) ? 0 : n;\n};\nconst isTrue = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst parseDate = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v || '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst iso = (d) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;\n// tabulka (pole riadkov) -> objekty; hlavicka = prvy riadok s aspon 3 vyplnenymi bunkami (nad nou moze byt nadpis)\nconst naObjekty = (values) => {\n  if (!values || !values.length) return [];\n  let hi = values.findIndex((r) => (r || []).filter((x) => String(x ?? '').trim() !== '').length >= 3);\n  if (hi < 0) hi = 0;\n  const h = values[hi].map((x) => String(x ?? '').trim());\n  return values.slice(hi + 1).map((row, i) => {\n    const o = { row_number: hi + i + 2 };\n    h.forEach((k, j) => { if (k) o[k] = (row || [])[j] ?? ''; });\n    return o;\n  });\n};\n\nconst now = new Date();\nconst rok = now.getFullYear();\nconst mesIdx = now.getMonth();\n\nconst vydavky = naObjekty(vr[0]?.values)\n  .filter((r) => r['Kategória'] && (r['Suma v CZK'] !== '' || r['Suma platby'] !== ''));\nconst prijmy = naObjekty(vr[1]?.values)\n  .filter((r) => r['Popis / zdroj príjmu'] && r['Suma'] !== '' && r['Suma'] != null);\nconst uctyTab = vr[2]?.values || [];\nconst prehladTab = vr[3]?.values || [];\n\nconst sumaV = (r) => num(r['Suma v CZK'] !== '' && r['Suma v CZK'] != null ? r['Suma v CZK'] : r['Suma platby']);\nconst mesiacV = (r) => {\n  const d = parseDate(r['Dátum']);\n  if (d && d.getFullYear() === rok) return d.getMonth();\n  const m = parseInt(r['Mesiac'], 10);\n  return isNaN(m) ? null : m - 1;\n};\n\n// --- účty: hlavička = riadok 3, hodnoty z riadku \"Aktuálny stav\" ---\nconst ucty = [];\nconst hlavUcty = (uctyTab[0] || []).map((x) => String(x).trim());\nconst stav = uctyTab.find((row) => row.some((v) => String(v).includes('Aktuálny stav')));\nif (stav) {\n  hlavUcty.forEach((nazov, j) => {\n    const v = stav[j];\n    if (!nazov || typeof v !== 'number') return;\n    ucty.push({ nazov, suma: round2(v), mena: /EUR|€/i.test(nazov) ? 'EUR' : 'CZK' });\n  });\n}\nconst majetokCzk = round2(ucty.filter((u) => u.mena === 'CZK').reduce((s, u) => s + u.suma, 0));\n\n// --- rozpočty z hárku Prehľad (tabuľka so stĺpcom \"Rozpočet\") ---\nconst rozpocty = {};\nfor (let r = 0; r < prehladTab.length; r++) {\n  const c = (prehladTab[r] || []).findIndex((v) => String(v).trim() === 'Rozpočet');\n  if (c < 1) continue;\n  for (let rr = r + 1; rr < prehladTab.length; rr++) {\n    const kat = String((prehladTab[rr] || [])[c - 1] ?? '').trim();\n    if (!kat || kat === 'Spolu') break;\n    rozpocty[kat] = num(prehladTab[rr][c]);\n  }\n  break;\n}\n\n// --- súčty po mesiacoch ---\nconst mesiace = Array.from({ length: 12 }, (_, i) => ({ mesiac: i + 1, prijate: 0, prijmyOcakavane: 0, zaplatene: 0, vydavkyOcakavane: 0 }));\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  if (isTrue(r['Zaplatené?'])) mesiace[m].zaplatene += sumaV(r); else mesiace[m].vydavkyOcakavane += sumaV(r);\n}\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']); if (!d || d.getFullYear() !== rok) continue;\n  if (isTrue(r['Prijaté?'])) mesiace[d.getMonth()].prijate += num(r['Suma']); else mesiace[d.getMonth()].prijmyOcakavane += num(r['Suma']);\n}\nmesiace.forEach((m) => { for (const k of ['prijate', 'prijmyOcakavane', 'zaplatene', 'vydavkyOcakavane']) m[k] = round2(m[k]); });\n\n// --- všetky výdavky roka, položky jedného bločku zlúčené do jedného riadku ---\nconst skupiny = {};\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  const d = parseDate(r['Dátum']);\n  const zapl = isTrue(r['Zaplatené?']);\n  const key = [m, iso(d), r['Popis / položky'] || '', r['Kategória'], zapl].join('|');\n  if (!skupiny[key]) {\n    skupiny[key] = { mesiac: m + 1, datum: iso(d), popis: r['Popis / položky'] || r['Kategória'], kategoria: r['Kategória'],\n      typ: r['Typ'] || '', zdroj: r['Zdroj'] || '', ucet: r['Účet'] || '', zaplatene: zapl, suma: 0, poloziek: 0,\n      mena: r['Mena platby'] || 'CZK', sumaPovodna: 0, dlh: r['Dlh (ak splátka)'] || null, riadok: r.row_number };\n  }\n  const s = skupiny[key];\n  s.suma = round2(s.suma + sumaV(r));\n  s.sumaPovodna = round2(s.sumaPovodna + num(r['Suma platby']));\n  s.poloziek += 1;\n}\nconst vydavkyRok = Object.values(skupiny).sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));\n\n// --- tento mesiac ---\nconst kategorie = {};\nfor (const s of vydavkyRok) if (s.mesiac === mesIdx + 1 && s.zaplatene) kategorie[s.kategoria] = round2((kategorie[s.kategoria] || 0) + s.suma);\nconst cakajuce = vydavkyRok.filter((s) => s.mesiac === mesIdx + 1 && !s.zaplatene)\n  .map((s) => ({ typ: 'vydavok', datum: s.datum, popis: s.popis, kategoria: s.kategoria, suma: s.suma, mena: s.mena, sumaPovodna: s.sumaPovodna, dlh: s.dlh, riadok: s.riadok }));\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']);\n  if (!d || d.getFullYear() !== rok || d.getMonth() !== mesIdx || isTrue(r['Prijaté?'])) continue;\n  cakajuce.push({ typ: 'prijem', datum: iso(d), popis: r['Popis / zdroj príjmu'], suma: round2(num(r['Suma'])), ucet: r['Účet'], riadok: r.row_number });\n}\ncakajuce.sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));\n\nconst posledne = vydavkyRok.filter((s) => s.zaplatene && s.datum).slice(0, 15);\n\nreturn [{\n  json: {\n    text: 'ok',\n    data: {\n      meno: vstup.meno, email: vstup.email, rok, dnes: iso(now),\n      ucty, majetokCzk, mesiace, rozpocty, vydavkyRok,\n      tentoMesiac: { mesiac: mesIdx + 1, kategorie, cakajuce },\n      posledne,\n    },\n  },\n}];\n"
+        "jsCode": "// Z hárkov používateľa poskladá dáta pre všetky obrazovky appky.\n// Vstup: odpoveď Google Sheets API batchGet (4 rozsahy v poradí: Výdavky, Príjmy, Súhrn účtov, Prehľad).\nconst vstup = $('Najst pouzivatela').first().json;\nconst vr = $json.valueRanges || [];\n\nconst round2 = (n) => Math.round(n * 100) / 100;\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  if (v == null || v === '') return 0;\n  const s = String(v).replace(/\\s| /g, '').replace(/Kč|€|CZK|EUR/gi, '').replace(',', '.');\n  const n = parseFloat(s);\n  return isNaN(n) ? 0 : n;\n};\nconst isTrue = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst parseDate = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v || '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst iso = (d) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;\n// tabulka (pole riadkov) -> objekty; hlavicka = prvy riadok s aspon 3 vyplnenymi bunkami (nad nou moze byt nadpis)\nconst naObjekty = (values) => {\n  if (!values || !values.length) return [];\n  let hi = values.findIndex((r) => (r || []).filter((x) => String(x ?? '').trim() !== '').length >= 3);\n  if (hi < 0) hi = 0;\n  const h = values[hi].map((x) => String(x ?? '').trim());\n  return values.slice(hi + 1).map((row, i) => {\n    const o = { row_number: hi + i + 2 };\n    h.forEach((k, j) => { if (k) o[k] = (row || [])[j] ?? ''; });\n    return o;\n  });\n};\n\nconst now = new Date();\nconst rok = now.getFullYear();\nconst mesIdx = now.getMonth();\n\nconst vydavky = naObjekty(vr[0]?.values)\n  .filter((r) => r['Kategória'] && (r['Suma v CZK'] !== '' || r['Suma platby'] !== ''));\nconst prijmy = naObjekty(vr[1]?.values)\n  .filter((r) => r['Popis / zdroj príjmu'] && r['Suma'] !== '' && r['Suma'] != null);\nconst uctyTab = vr[2]?.values || [];\nconst prehladTab = vr[3]?.values || [];\n\nconst sumaV = (r) => num(r['Suma v CZK'] !== '' && r['Suma v CZK'] != null ? r['Suma v CZK'] : r['Suma platby']);\nconst mesiacV = (r) => {\n  const d = parseDate(r['Dátum']);\n  if (d && d.getFullYear() === rok) return d.getMonth();\n  const m = parseInt(r['Mesiac'], 10);\n  return isNaN(m) ? null : m - 1;\n};\n\n// --- účty: hlavička = riadok 3, hodnoty z riadku \"Aktuálny stav\" ---\nconst ucty = [];\nconst hlavUcty = (uctyTab[0] || []).map((x) => String(x).trim());\nconst stav = uctyTab.find((row) => row.some((v) => String(v).includes('Aktuálny stav')));\nif (stav) {\n  hlavUcty.forEach((nazov, j) => {\n    const v = stav[j];\n    if (!nazov || typeof v !== 'number') return;\n    ucty.push({ nazov, suma: round2(v), mena: /EUR|€/i.test(nazov) ? 'EUR' : 'CZK' });\n  });\n}\nconst majetokCzk = round2(ucty.filter((u) => u.mena === 'CZK').reduce((s, u) => s + u.suma, 0));\n\n// --- rozpočty z hárku Prehľad (tabuľka so stĺpcom \"Rozpočet\") ---\nconst rozpocty = {};\nfor (let r = 0; r < prehladTab.length; r++) {\n  const c = (prehladTab[r] || []).findIndex((v) => String(v).trim() === 'Rozpočet');\n  if (c < 1) continue;\n  for (let rr = r + 1; rr < prehladTab.length; rr++) {\n    const kat = String((prehladTab[rr] || [])[c - 1] ?? '').trim();\n    if (!kat || kat === 'Spolu') break;\n    rozpocty[kat] = num(prehladTab[rr][c]);\n  }\n  break;\n}\n\n// --- súčty po mesiacoch ---\nconst mesiace = Array.from({ length: 12 }, (_, i) => ({ mesiac: i + 1, prijate: 0, prijmyOcakavane: 0, zaplatene: 0, vydavkyOcakavane: 0 }));\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  if (isTrue(r['Zaplatené?'])) mesiace[m].zaplatene += sumaV(r); else mesiace[m].vydavkyOcakavane += sumaV(r);\n}\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']); if (!d || d.getFullYear() !== rok) continue;\n  if (isTrue(r['Prijaté?'])) mesiace[d.getMonth()].prijate += num(r['Suma']); else mesiace[d.getMonth()].prijmyOcakavane += num(r['Suma']);\n}\nmesiace.forEach((m) => { for (const k of ['prijate', 'prijmyOcakavane', 'zaplatene', 'vydavkyOcakavane']) m[k] = round2(m[k]); });\n\n// --- všetky výdavky roka, položky jedného bločku zlúčené do jedného riadku ---\nconst skupiny = {};\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  const d = parseDate(r['Dátum']);\n  const zapl = isTrue(r['Zaplatené?']);\n  const key = [m, iso(d), r['Popis / položky'] || '', r['Kategória'], zapl].join('|');\n  if (!skupiny[key]) {\n    skupiny[key] = { mesiac: m + 1, datum: iso(d), popis: r['Popis / položky'] || r['Kategória'], kategoria: r['Kategória'],\n      typ: r['Typ'] || '', zdroj: r['Zdroj'] || '', ucet: r['Účet'] || '', zaplatene: zapl, suma: 0, poloziek: 0,\n      mena: r['Mena platby'] || 'CZK', sumaPovodna: 0, dlh: r['Dlh (ak splátka)'] || null, riadok: r.row_number, riadky: [] };\n  }\n  const s = skupiny[key];\n  s.suma = round2(s.suma + sumaV(r));\n  s.sumaPovodna = round2(s.sumaPovodna + num(r['Suma platby']));\n  s.poloziek += 1;\n  s.riadky.push(r.row_number);\n}\nconst vydavkyRok = Object.values(skupiny).sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));\n\n// --- tento mesiac ---\nconst kategorie = {};\nfor (const s of vydavkyRok) if (s.mesiac === mesIdx + 1 && s.zaplatene) kategorie[s.kategoria] = round2((kategorie[s.kategoria] || 0) + s.suma);\nconst cakajuce = vydavkyRok.filter((s) => s.mesiac === mesIdx + 1 && !s.zaplatene)\n  .map((s) => ({ typ: 'vydavok', datum: s.datum, popis: s.popis, kategoria: s.kategoria, suma: s.suma, mena: s.mena, sumaPovodna: s.sumaPovodna, dlh: s.dlh, riadok: s.riadok, riadky: s.riadky }));\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']);\n  if (!d || d.getFullYear() !== rok || d.getMonth() !== mesIdx || isTrue(r['Prijaté?'])) continue;\n  cakajuce.push({ typ: 'prijem', datum: iso(d), popis: r['Popis / zdroj príjmu'], suma: round2(num(r['Suma'])), ucet: r['Účet'], riadok: r.row_number });\n}\ncakajuce.sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));\n\n// --- všetky príjmy roka (na zobrazenie a mazanie v appke) ---\nconst prijmyRok = [];\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']);\n  if (!d || d.getFullYear() !== rok) continue;\n  prijmyRok.push({ mesiac: d.getMonth() + 1, datum: iso(d), popis: r['Popis / zdroj príjmu'], suma: round2(num(r['Suma'])), ucet: r['Účet'] || '', prijate: isTrue(r['Prijaté?']), riadok: r.row_number });\n}\nprijmyRok.sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));\n\nconst posledne = vydavkyRok.filter((s) => s.zaplatene && s.datum).slice(0, 15);\n\nreturn [{\n  json: {\n    text: 'ok',\n    data: {\n      meno: vstup.meno, email: vstup.email, rok, dnes: iso(now),\n      ucty, majetokCzk, mesiace, rozpocty, vydavkyRok, prijmyRok,\n      tentoMesiac: { mesiac: mesIdx + 1, kategorie, cakajuce },\n      posledne,\n    },\n  },\n}];\n"
       },
       "id": "9b7f3861-f953-435f-b266-962efa965f15",
       "name": "Prehlad - spocitat",
@@ -1603,6 +1603,166 @@
         }
       },
       "id": "e8f3303b-44af-497a-ae4f-e7e3e20ca1c4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "21ea941a-cf10-44c5-8aad-9ae9349192df",
+              "leftValue": "={{ $('Najst pouzivatela').first().json.akcia === 'zmazat' }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Je zmazanie?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        17304,
+        12734
+      ],
+      "id": "50aa5b15-d1f4-4e86-a39e-248d429ca855"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $('Najst pouzivatela').first().json.sheetId + '?includeGridData=true&fields=' + encodeURIComponent('sheets(properties(sheetId,title),data(startRow,rowData(values(formattedValue))))') + '&' + (($('Najst pouzivatela').first().json.zmazat || {}).riadky || []).map(r => 'ranges=' + encodeURIComponent(\"'\" + (($('Najst pouzivatela').first().json.zmazat || {}).harok === 'prijmy' ? 'Príjmy 2026' : 'Výdavky 2026') + \"'!A\" + Number(r) + ':P' + Number(r))).join('&') }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "name": "Zmazat - nacitat riadky",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        17544,
+        12674
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "ae8aa397-6cb1-4a80-8263-ef57581d9623"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Overi, ze riadky, ktore chce appka zmazat, su stale tie iste (popis sedi), a pripravi poziadavku na zmazanie.\nconst vstup = $('Najst pouzivatela').first().json;\nconst z = vstup.zmazat || {};\nconst harok = z.harok === 'prijmy' ? 'Príjmy 2026' : 'Výdavky 2026';\nconst riadky = [...new Set((z.riadky || []).map(Number).filter((n) => Number.isInteger(n) && n > 1))].sort((a, b) => b - a);\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\n\nconst sheet = ($json.sheets || []).find((s) => s.properties && s.properties.title === harok);\nconst chyba = (text) => [{ json: { ok: false, status: 409, text } }];\nif (!riadky.length) return chyba('Nevybral si, čo zmazať.');\nif (!sheet) return chyba(`Hárok „${harok}“ som nenašiel.`);\n\n// obsah kazdeho riadku (data su v poradi rozsahov; startRow je 0-based)\nconst obsah = {};\nfor (const g of sheet.data || []) {\n  const r = (g.startRow || 0) + 1;\n  obsah[r] = ((g.rowData || [])[0]?.values || []).map((v) => v.formattedValue ?? '');\n}\nconst ocakavany = norm(z.popis);\nfor (const r of riadky) {\n  const bunky = (obsah[r] || []).map(norm);\n  if (!bunky.some((b) => b !== '')) return chyba(`Riadok ${r} je už prázdny – obnov appku a skús znova.`);\n  if (ocakavany && !bunky.some((b) => b === ocakavany || b.includes(ocakavany))) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${r} už nie je „${z.popis}“). Obnov appku a skús znova.`);\n  }\n}\n\nconst requests = riadky.map((r) => ({ deleteDimension: { range: { sheetId: sheet.properties.sheetId, dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }));\nreturn [{ json: {\n  ok: true,\n  text: `🗑️ Zmazané: ${z.popis || 'záznam'}${riadky.length > 1 ? ` (${riadky.length} ${riadky.length < 5 ? \"riadky\" : \"riadkov\"})` : ''} z hárku ${harok}.`,\n  url: `https://sheets.googleapis.com/v4/spreadsheets/${vstup.sheetId}:batchUpdate`,\n  body: { requests },\n} }];\n"
+      },
+      "name": "Zmazat - skontrolovat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        17784,
+        12674
+      ],
+      "id": "b626418c-75fa-43c4-81ad-bbe715602b23"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a247782a-6755-49fa-b59b-a053624d0582",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Mozem zmazat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        18024,
+        12674
+      ],
+      "id": "441d7508-ccc9-44a8-be2b-213ccfeb6a6e"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Zmazat - zmazat riadky",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        18264,
+        12574
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "da0100a3-bb77-438f-8a46-1bbe312ae50d"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Zmazat - skontrolovat').first().json;\nreturn [{ json: { text: p.text, status: 200 } }];"
+      },
+      "name": "Zmazat - odpoved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        18504,
+        12574
+      ],
+      "id": "4512f01e-4318-4c07-8c4d-3111cf561ed0"
+    },
+    {
+      "parameters": {
+        "content": "## Mazanie z appky\nAppka pošle číslo riadku + popis. Najprv sa overí, že riadok v hárku je stále ten istý (nezmenil sa medzitým), až potom sa zmaže.",
+        "height": 200,
+        "width": 1500,
+        "color": 3
+      },
+      "name": "Poznamka - mazanie",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        17264,
+        12434
+      ],
+      "id": "fe29129f-3704-4745-af66-7f05d68c1470"
     }
   ],
   "pinData": {},
@@ -2322,7 +2482,7 @@
       "main": [
         [
           {
-            "node": "Je prehlad?",
+            "node": "Je zmazanie?",
             "type": "main",
             "index": 0
           }
@@ -2462,6 +2622,86 @@
         [
           {
             "node": "Prehlad - spocitat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je zmazanie?": {
+      "main": [
+        [
+          {
+            "node": "Zmazat - nacitat riadky",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Je prehlad?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zmazat - nacitat riadky": {
+      "main": [
+        [
+          {
+            "node": "Zmazat - skontrolovat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zmazat - skontrolovat": {
+      "main": [
+        [
+          {
+            "node": "Mozem zmazat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mozem zmazat?": {
+      "main": [
+        [
+          {
+            "node": "Zmazat - zmazat riadky",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Odpoved - kam?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zmazat - zmazat riadky": {
+      "main": [
+        [
+          {
+            "node": "Zmazat - odpoved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zmazat - odpoved": {
+      "main": [
+        [
+          {
+            "node": "Odpoved - kam?",
             "type": "main",
             "index": 0
           }

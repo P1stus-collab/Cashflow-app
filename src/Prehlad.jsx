@@ -13,13 +13,13 @@ export function Karta({ titulok, akcia, children, className = '' }) {
 
 export function PlatbaRiadok({ p, akcia }) {
   const n = kedy(p.datum);
-  const poSplatnosti = p.typ === 'vydavok' && p.datum && new Date(p.datum) < new Date(new Date().toDateString());
+  const poSplatnosti = p.typ === 'vydavok' && !p.zaplatene && p.datum && new Date(p.datum) < new Date(new Date().toDateString());
   return (
     <div className={`platba ${poSplatnosti ? 'po-splatnosti' : ''}`}>
       <div className="platba-datum"><b>{p.datum ? Number(p.datum.slice(8)) : '–'}</b><span>{p.datum ? MESIACE[Number(p.datum.slice(5, 7)) - 1].slice(0, 3) : ''}</span></div>
       <div className="platba-text">
         <b>{p.popis}</b>
-        <span>{p.typ === 'prijem' ? `Príjem · ${p.ucet || ''}` : `${p.kategoria}${p.mena === 'EUR' && p.sumaPovodna ? ` · ${p.sumaPovodna} €` : ''}`}{n ? ` · ${poSplatnosti ? 'po splatnosti' : n}` : ''}</span>
+        <span>{p.typ === 'prijem' ? `Príjem · ${p.ucet || ''}` : `${p.kategoria}${p.mena === 'EUR' && p.sumaPovodna ? ` · ${p.sumaPovodna} €` : ''}`}{n && !p.zaplatene ? ` · ${poSplatnosti ? 'po splatnosti' : n}` : ''}</span>
       </div>
       <div className="platba-vpravo">
         <div className={`platba-suma ${p.typ === 'prijem' ? 'plus' : ''}`}>{p.typ === 'prijem' ? '+ ' : '− '}{kc(p.suma)}</div>

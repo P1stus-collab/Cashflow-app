@@ -29,14 +29,15 @@ export function demoPrehlad() {
       mesiac: mes,
       kategorie: { Jedlo: 1860, Tankovanie: 1800, Zábava: 1800 },
       cakajuce: [
-        { typ: 'vydavok', datum: d(Math.min(28, dnes.getDate() + 1)), popis: 'Nájom', kategoria: 'Bývanie', suma: 18000, mena: 'CZK' },
-        { typ: 'prijem', datum: d(Math.min(28, dnes.getDate() + 6)), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet' },
+        { typ: 'vydavok', datum: d(Math.min(28, dnes.getDate() + 1)), popis: 'Nájom', kategoria: 'Bývanie', suma: 18000, mena: 'CZK', riadok: 40 },
+        { typ: 'prijem', datum: d(Math.min(28, dnes.getDate() + 6)), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', riadok: 8 },
         { typ: 'vydavok', datum: d(Math.min(28, dnes.getDate() + 11)), popis: 'Splátka pôžičky', kategoria: 'Splátka dlhu', suma: 2500, mena: 'CZK', dlh: 'Pôžička' },
         { typ: 'vydavok', datum: d(28), popis: 'Claude', kategoria: 'Predplatné', suma: 1000, mena: 'EUR', sumaPovodna: 40 },
       ],
     },
     rozpocty: { Jedlo: 6000, Tankovanie: 3000, Zábava: 1500, Bývanie: 18000, Predplatné: 1200 },
     vydavkyRok: demoVydavky(),
+    prijmyRok: [{ mesiac: mes, datum: d(1), popis: 'Fleda', suma: 1000, ucet: 'Cash', prijate: true, riadok: 9 }, { mesiac: mes, datum: d(15), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', prijate: false, riadok: 8 }],
     posledne: [
       { datum: d(Math.max(1, dnes.getDate())), popis: 'BILLA', kategoria: 'Jedlo', zdroj: 'Bloček', suma: 374.1, poloziek: 8 },
       { datum: d(Math.max(1, dnes.getDate() - 1)), popis: 'ORLEN', kategoria: 'Tankovanie', zdroj: 'Tankovanie', suma: 898.9, poloziek: 1 },
@@ -47,6 +48,7 @@ export function demoPrehlad() {
 }
 
 export function demoZaznam(body) {
+  if (body.akcia === 'zmazat') return { ok: true, text: `🗑️ Zmazané: ${body.popis} (ukážka – nič sa naozaj nezmazalo)` };
   if (body.image) return { ok: true, text: `✅ Zapísané: BILLA — 374.1 CZK (${body.ucet || 'Osobný účet'})\n(ukážka – nič sa naozaj neuložilo)` };
   return { ok: true, text: `✅ Rozumiem: „${body.text}“\n(ukážka – v skutočnej appke to spracuje n8n a zapíše do hárku)` };
 }
@@ -55,7 +57,7 @@ function demoVydavky() {
   const den = dnes.getDate();
   const r = [];
   const pridaj = (m, dd, popis, kategoria, typ, suma, zaplatene, extra = {}) =>
-    r.push({ mesiac: m, datum: d(Math.max(1, Math.min(28, dd)), m), popis, kategoria, typ, zdroj: 'Príkaz', ucet: 'Osobný účet', zaplatene, suma, poloziek: 1, mena: 'CZK', ...extra });
+    r.push({ riadky: [r.length + 2], riadok: r.length + 2, mesiac: m, datum: d(Math.max(1, Math.min(28, dd)), m), popis, kategoria, typ, zdroj: 'Príkaz', ucet: 'Osobný účet', zaplatene, suma, poloziek: 1, mena: 'CZK', ...extra });
   for (let m = 1; m <= mes; m++) {
     const teraz = m === mes;
     pridaj(m, 1, 'Nájom', 'Bývanie', 'Fixné', 18000, !teraz || den > 1);

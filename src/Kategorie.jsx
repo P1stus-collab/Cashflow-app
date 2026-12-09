@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { kc, MESIACE, datumKratko } from './format';
 import { Karta } from './Prehlad';
+import ZmazatTlacidlo from './Zmazat';
 
 const TYP = { 'Fixné': 'fixný', 'Variabilné': 'variabilný' };
 
-export default function Kategorie({ data }) {
+export default function Kategorie({ data, onZapisane }) {
   const [mesiac, setMesiac] = useState(data.tentoMesiac.mesiac);
+  const [zmazane, setZmazane] = useState(new Set());
+  // po obnoveni dat sa cisla riadkov posunu -> skryvanie zmazanych uz netreba
+  useEffect(() => setZmazane(new Set()), [data]);
   const rozpocty = data.rozpocty || {};
   const plne = Boolean(data.vydavkyRok);
-  const polozky = plne ? data.vydavkyRok.filter((v) => v.mesiac === mesiac) : zakladne(data);
+  const polozky = (plne ? data.vydavkyRok.filter((v) => v.mesiac === mesiac) : zakladne(data)).filter((v) => !zmazane.has(v.riadok));
   const nazvy = [...new Set([...Object.keys(rozpocty), ...polozky.map((p) => p.kategoria)])];
   const kategorie = nazvy.map((k) => {
     const pol = polozky.filter((p) => p.kategoria === k).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
@@ -68,9 +72,12 @@ export default function Kategorie({ data }) {
                     <b>{p.popis}{p.poloziek > 1 ? ` · ${p.poloziek} položiek` : ''}</b>
                     <small>{datumKratko(p.datum)}{p.ucet ? ` · ${p.ucet}` : ''}{p.mena === 'EUR' && p.sumaPovodna ? ` · ${p.sumaPovodna} €` : ''}</small>
                   </span>
-                  <span className="kat-suma">
-                    <b>{kc(p.suma)}</b>
-                    <small className={p.zaplatene ? 'stav-ok' : 'stav-caka'}>{p.zaplatene ? 'zaplatené' : 'čaká'}</small>
+                  <span className="kat-vpravo">
+                    <span className="kat-suma">
+                      <b>{kc(p.suma)}</b>
+                      <small className={p.zaplatene ? 'stav-ok' : 'stav-caka'}>{p.zaplatene ? 'zaplatené' : 'čaká'}</small>
+                    </span>
+                    {plne && <ZmazatTlacidlo p={p} harok="vydavky" onZmazane={(t, err) => { if (err) return onZapisane?.(err); setZmazane((z) => new Set(z).add(p.riadok)); onZapisane?.(); }} />}
                   </span>
                 </div>
               ))}

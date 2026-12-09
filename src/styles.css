@@ -211,3 +211,11 @@ tr.aktualny td { background: var(--modra-svetla); font-weight: 600; }
 .stav-ok { color: #15803D !important; font-weight: 600 !important; }
 .stav-caka { color: var(--oranzova-text) !important; font-weight: 600 !important; }
 @media (max-width: 860px) { .suhrn-3 b { font-size: 16px; } .spodne-menu a { font-size: 10px; } }
+
+/* mazanie */
+.platba-akcie { display: flex; align-items: center; gap: 6px; }
+.ikona.maly-kos { width: 36px; height: 36px; min-width: 36px; padding: 0; display: inline-grid; place-items: center; color: var(--text3); }
+.ikona.maly-kos:hover { color: #B91C1C; border-color: #FCA5A5; }
+.kat-vpravo { display: flex; align-items: center; gap: 10px; }
+.riadok > span.kat-vpravo { flex-direction: row; align-items: center; flex-shrink: 0; }
+.kat-suma { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
