@@ -935,7 +935,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Spracuje \"dostal som prijem\": najde planovany neprijaty prijem v harku Príjmy a oznaci ho,\n// inak pripravi novy riadok. Hlavicku harku hlada sama (nemusi byt v 1. riadku).\nconst trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst sheetId = trigger.sheetId;\nconst data = $('Parsovat JSON prikazu').first().json; // { popis, suma, ucet, poznamka, mesiac, ... }\nconst values = $input.first().json.values || [];\nconst HAROK = 'Príjmy';\n\nconst normalize = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\nconst cislo = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\\d,.-]/g, '').replace(',', '.'));\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst stlpec = (i) => String.fromCharCode(65 + i);\nfunction mesiacZDatumu(d) {\n  const s = String(d ?? '');\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return +m[2];\n  m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/); if (m) return +m[1];\n  return null;\n}\n\n// hlavicka = prvy riadok, kde je \"Popis / zdroj príjmu\"\nconst hIdx = values.findIndex((r) => (r || []).some((x) => normalize(x) === normalize('Popis / zdroj príjmu')));\nif (hIdx < 0) {\n  return [{ json: { chatId, mode: 'none', text: '⚠️ V hárku Príjmy som nenašiel hlavičku (stĺpec „Popis / zdroj príjmu“). Nič som nezapísal.' } }];\n}\nconst hlav = values[hIdx].map((x) => String(x ?? '').trim());\nconst col = (nazov) => hlav.findIndex((x) => normalize(x) === normalize(nazov));\nconst C = { datum: col('Dátum'), popis: col('Popis / zdroj príjmu'), suma: col('Suma'), ucet: col('Účet'), prijate: col('Prijaté?'), pozn: col('Poznámka') };\nconst riadky = values.slice(hIdx + 1).map((r, i) => ({ rowNumber: hIdx + 2 + i, r: r || [] }))\n  .filter(({ r }) => String(r[C.popis] ?? '').trim() !== '' || String(r[C.suma] ?? '').trim() !== '');\nconst daj = (x, k) => C[k] >= 0 ? x.r[C[k]] : '';\n\nconst today = new Date();\nconst mesiac = parseInt(data.mesiac, 10) || today.getMonth() + 1;\nconst popisKey = normalize(data.popis);\nconst vseobecne = ['', 'prijem', 'vyplata', 'vyplatu', 'mzda', 'plat', 'hlavny prijem', 'vyplata z prace'];\nconst jeVseobecne = vseobecne.includes(popisKey);\nconst suma = typeof data.suma === 'number' ? data.suma : (cislo(data.suma) || null);\n\n// 1) planovany, este neprijaty prijem v danom mesiaci\nconst kandidati = riadky.filter((x) => !jeAno(daj(x, 'prijate')) && mesiacZDatumu(daj(x, 'datum')) === mesiac);\nconst textR = (x) => normalize(daj(x, 'popis')) + ' ' + normalize(daj(x, 'pozn'));\nlet zhoda = null;\nif (!jeVseobecne) zhoda = kandidati.find((x) => textR(x).includes(popisKey) || (normalize(daj(x, 'popis')) && popisKey.includes(normalize(daj(x, 'popis')))));\nif (!zhoda && jeVseobecne && suma) zhoda = kandidati.find((x) => Math.abs(cislo(daj(x, 'suma')) - suma) < 1);\nif (!zhoda && jeVseobecne && kandidati.length) zhoda = kandidati[0];\n\nconst url = (cesta) => `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/${cesta}`;\nconst rozsah = (bunka) => encodeURIComponent(`'${HAROK}'!${bunka}`);\n\nif (zhoda) {\n  const zmeny = [{ range: `'${HAROK}'!${stlpec(C.prijate)}${zhoda.rowNumber}`, values: [[true]] }];\n  const povodna = daj(zhoda, 'suma');\n  const inaSuma = suma && Math.abs(cislo(povodna) - suma) >= 1;\n  if (inaSuma) zmeny.push({ range: `'${HAROK}'!${stlpec(C.suma)}${zhoda.rowNumber}`, values: [[suma]] });\n  let t = `✅ Príjem označený ako prijatý: ${daj(zhoda, 'popis')} — ${suma || povodna}${suma ? ' Kč' : ''} (${daj(zhoda, 'ucet') || '–'}, riadok ${zhoda.rowNumber})`;\n  if (inaSuma) t += `\\n(suma upravená z ${povodna} na ${suma} Kč)`;\n  return [{ json: { chatId, text: t, mode: 'zapis', http: { method: 'POST', url: url('values:batchUpdate'), body: { valueInputOption: 'USER_ENTERED', data: zmeny } } } }];\n}\n\n// 2) novy prijem\nif (!suma) {\n  return [{ json: { chatId, mode: 'none', text: '❓ Nenašiel som plánovaný príjem na tento mesiac, ktorý ešte nie je prijatý. Napíš aj sumu, napr. „dostal som 1500 od Fledy“, a zapíšem ho ako nový.' } }];\n}\nlet ucet = data.ucet || (popisKey.includes('fled') ? 'Cash' : 'Osobný účet');\nconst popis = data.popis || 'Príjem';\nconst riadok = Array(Math.max(hlav.length, 6)).fill('');\nconst nastav = (k, v) => { if (C[k] >= 0) riadok[C[k]] = v; };\nnastav('datum', `${today.getDate()}.${today.getMonth() + 1}.${today.getFullYear()}`);\nnastav('popis', popis); nastav('suma', suma); nastav('ucet', ucet); nastav('prijate', true); nastav('pozn', data.poznamka || '');\nconst posl = stlpec(riadok.length - 1);\nlet t = `✅ Príjem zapísaný: ${popis} — ${suma} Kč (${ucet})`;\nif (!data.ucet) t += `\\n(účet nebol jasný z príkazu, použil som predvolený „${ucet}“)`;\nreturn [{ json: { chatId, text: t, mode: 'zapis', http: { method: 'POST', url: url(`values/${rozsah(`A${hIdx + 1}:${posl}`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`), body: { values: [riadok] } } } }];\n"
+        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json; // { popis, suma, ucet, poznamka, mesiac, ... }\nconst riadky = $input.all().map((i) => i.json).filter((r) => r && r.row_number);\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\n}\nfunction mesiacZDatumu(d) {\n  if (typeof d === 'number') return new Date(Date.UTC(1899, 11, 30) + d * 86400000).getUTCMonth() + 1;\n  const s = String(d || '');\n  let m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/); if (m) return +m[1];\n  return null;\n}\nconst cislo = (v) => typeof v === 'number' ? v : Number(String(v || '').replace(/[^\\d,.-]/g, '').replace(',', '.'));\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst today = new Date();\nconst mesiac = parseInt(data.mesiac, 10) || today.getMonth() + 1;\nconst popisKey = normalize(data.popis);\nconst vseobecne = ['', 'prijem', 'vyplata', 'mzda', 'plat', 'hlavny prijem', 'vyplatu', 'vyplata z prace'];\nconst suma = typeof data.suma === 'number' ? data.suma : parseFloat(String(data.suma || '').replace(',', '.')) || null;\n\n// 1) skus najst naplanovany (este neprijaty) prijem v tomto mesiaci\nconst kandidati = riadky.filter((r) => !jeAno(r['Prijaté?']) && mesiacZDatumu(r['Dátum']) === mesiac);\nconst text = (r) => normalize(r['Popis / zdroj príjmu']) + ' ' + normalize(r['Poznámka']);\nlet zhoda = null;\nif (popisKey && !vseobecne.includes(popisKey)) {\n  zhoda = kandidati.find((r) => text(r).includes(popisKey) || popisKey.includes(normalize(r['Popis / zdroj príjmu'])));\n}\nif (!zhoda && suma && vseobecne.includes(popisKey)) zhoda = kandidati.find((r) => Math.abs(cislo(r['Suma']) - suma) < 1);\nif (!zhoda && vseobecne.includes(popisKey) && kandidati.length) zhoda = kandidati[0];\n\nif (zhoda) {\n  const upd = { row_number: zhoda.row_number, 'Prijaté?': true };\n  if (suma) upd['Suma'] = suma;\n  const povodna = zhoda['Suma'];\n  let t = `✅ Príjem označený ako prijatý: ${zhoda['Popis / zdroj príjmu']} — ${suma || povodna} Kč (${zhoda['Účet'] || ''})`;\n  if (suma && Math.abs(cislo(povodna) - suma) >= 1) t += `\\n(suma upravená z ${povodna} na ${suma})`;\n  return [{ json: { chatId, text: t, mode: 'update', updateRows: [upd] } }];\n}\n\n// 2) inak zapis novy prijem\nif (!suma) {\n  return [{ json: { chatId, text: '❓ Nenašiel som žiadny plánovaný príjem na tento mesiac, ktorý ešte nie je prijatý. Napíš aj sumu, napr. „dostal som 1500 od Fledy“, a zapíšem ho ako nový.', mode: 'none' } }];\n}\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nlet ucet = data.ucet;\nif (!ucet) ucet = popisKey.includes('fled') ? 'Cash' : 'Osobný účet';\nconst popis = data.popis || 'Príjem';\nconst row = {\n  'Dátum': `${dd}.${mm}.${today.getFullYear()}`,\n  'Popis / zdroj príjmu': popis,\n  'Suma': suma,\n  'Účet': ucet,\n  'Prijaté?': true,\n  'Poznámka': data.poznamka || '',\n};\nlet t = `✅ Príjem zapísaný: ${popis} — ${suma} Kč (${ucet})`;\nif (!data.ucet) t += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${ucet}\")`;\nreturn [{ json: { chatId, text: t, mode: 'append', prijemRows: [row] } }];\n"
       },
       "id": "2ab75292-ec9b-4856-b753-6c16f3ef31a6",
       "name": "Priprav novy prijem riadok",
@@ -1249,31 +1249,7 @@
     },
     {
       "parameters": {
-        "url": "https://sheets.googleapis.com/v4/spreadsheets/1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48/values/A1:H500",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "id": "8c287da5-a00a-4126-8561-d211154e5b37",
-      "name": "Sheet - Nacitat pouzivatelov",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        16624,
-        13434
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
-    },
-    {
-      "parameters": {
-        "jsCode": "// Najde v tabulke \"Cashflow – Pouzivatelia\" kto pise (appka = podla Google e-mailu, Telegram = podla chat ID)\n// a k nemu ID jeho vlastneho cashflow hárku.\nconst zApp = $('Normalizovat vstup (App)').isExecuted;\nconst vstup = zApp ? $('Normalizovat vstup (App)').first().json : $('Normalizovat vstup (Telegram)').first().json;\n// tabulka Pouzivatelia (prvy harok) -> objekty podla hlavicky\nconst vals = $input.first().json.values || [];\nconst hl = (vals[0] || []).map((x) => String(x ?? '').trim().toLowerCase());\nconst rows = vals.slice(1).map((r) => Object.fromEntries(hl.map((k, j) => [k, (r || [])[j] ?? ''])));\nconst aktivny = (r) => !(r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE');\n\nlet u = null;\nif (vstup.prihlasenyOk) {\n  if (vstup.zdroj === 'app') {\n    u = rows.find((r) => String(r.email || '').trim().toLowerCase() === vstup.email && aktivny(r));\n  } else {\n    u = rows.find((r) => String(r.telegram_chat_id || '').trim() !== '' &&\n      String(r.telegram_chat_id).trim() === String(vstup.chatId) && aktivny(r));\n  }\n}\n\nconst predvoleneUcty = ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst ucty = u && u.ucty ? String(u.ucty).split(';').map((s) => s.trim()).filter(Boolean) : predvoleneUcty;\n\nreturn [{\n  json: {\n    ...vstup,\n    najdeny: !!(u && u.sheet_id),\n    meno: u ? u.meno : null,\n    sheetId: u ? String(u.sheet_id).trim() : null,\n    ucty,\n  },\n}];"
+        "jsCode": "// Najde v tabulke \"Cashflow – Pouzivatelia\" kto pise (appka = podla Google e-mailu, Telegram = podla chat ID)\n// a k nemu ID jeho vlastneho cashflow hárku.\nconst zApp = $('Normalizovat vstup (App)').isExecuted;\nconst vstup = zApp ? $('Normalizovat vstup (App)').first().json : $('Normalizovat vstup (Telegram)').first().json;\nconst rows = $input.all().map((i) => i.json);\nconst aktivny = (r) => !(r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE');\n\nlet u = null;\nif (vstup.prihlasenyOk) {\n  if (vstup.zdroj === 'app') {\n    u = rows.find((r) => String(r.email || '').trim().toLowerCase() === vstup.email && aktivny(r));\n  } else {\n    u = rows.find((r) => String(r.telegram_chat_id || '').trim() !== '' &&\n      String(r.telegram_chat_id).trim() === String(vstup.chatId) && aktivny(r));\n  }\n}\n\nconst predvoleneUcty = ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst ucty = u && u.ucty ? String(u.ucty).split(';').map((s) => s.trim()).filter(Boolean) : predvoleneUcty;\n\nreturn [{\n  json: {\n    ...vstup,\n    najdeny: !!(u && u.sheet_id),\n    meno: u ? u.meno : null,\n    sheetId: u ? String(u.sheet_id).trim() : null,\n    ucty,\n  },\n}];"
       },
       "id": "8df57d61-806e-4c7b-83d7-ec485d48fdb4",
       "name": "Najst pouzivatela",
@@ -1474,121 +1450,16 @@
     },
     {
       "parameters": {
-        "jsCode": "// Z hárkov používateľa poskladá dáta pre všetky obrazovky appky.\n// Vstup: odpoveď Google Sheets API batchGet (4 rozsahy v poradí: Výdavky, Príjmy, Súhrn účtov, Prehľad).\nconst vstup = $('Najst pouzivatela').first().json;\nconst vr = $json.valueRanges || [];\n\nconst round2 = (n) => Math.round(n * 100) / 100;\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  if (v == null || v === '') return 0;\n  const s = String(v).replace(/\\s| /g, '').replace(/Kč|€|CZK|EUR/gi, '').replace(',', '.');\n  const n = parseFloat(s);\n  return isNaN(n) ? 0 : n;\n};\nconst isTrue = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst parseDate = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v || '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst iso = (d) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;\n// tabulka (pole riadkov) -> objekty; hlavicka = prvy riadok s aspon 3 vyplnenymi bunkami (nad nou moze byt nadpis)\nconst naObjekty = (values) => {\n  if (!values || !values.length) return [];\n  let hi = values.findIndex((r) => (r || []).filter((x) => String(x ?? '').trim() !== '').length >= 3);\n  if (hi < 0) hi = 0;\n  const h = values[hi].map((x) => String(x ?? '').trim());\n  return values.slice(hi + 1).map((row, i) => {\n    const o = { row_number: hi + i + 2 };\n    h.forEach((k, j) => { if (k) o[k] = (row || [])[j] ?? ''; });\n    return o;\n  });\n};\n\nconst now = new Date();\nconst rok = now.getFullYear();\nconst mesIdx = now.getMonth();\n\nconst vydavky = naObjekty(vr[0]?.values)\n  .filter((r) => r['Kategória'] && (r['Suma v CZK'] !== '' || r['Suma platby'] !== ''));\nconst prijmy = naObjekty(vr[1]?.values)\n  .filter((r) => r['Popis / zdroj príjmu'] && r['Suma'] !== '' && r['Suma'] != null);\nconst uctyTab = vr[2]?.values || [];\nconst prehladTab = vr[3]?.values || [];\n\nconst sumaV = (r) => num(r['Suma v CZK'] !== '' && r['Suma v CZK'] != null ? r['Suma v CZK'] : r['Suma platby']);\nconst mesiacV = (r) => {\n  const d = parseDate(r['Dátum']);\n  if (d) return d.getFullYear() === rok ? d.getMonth() : null;\n  const m = parseInt(r['Mesiac'], 10);\n  return isNaN(m) ? null : m - 1;\n};\n\n// --- účty: hárok Účty (Účet | Mena | Počiatočný stav | Aktuálny stav | Aktuálny stav v CZK) ---\nconst ucty = naObjekty(uctyTab)\n  .filter((r) => String(r['Účet'] || '').trim() && String(r['Mena'] || '').trim())\n  .map((r) => ({ nazov: String(r['Účet']).trim(), suma: round2(num(r['Aktuálny stav'])), mena: String(r['Mena']).trim().toUpperCase() === 'EUR' ? 'EUR' : 'CZK', sumaCzk: round2(num(r['Aktuálny stav v CZK'])) }));\nconst majetokCzk = round2(ucty.filter((u) => u.mena === 'CZK').reduce((s, u) => s + u.suma, 0));\n\n// --- kategórie: hárok Kategórie (Kategória | Typ | Mesačný rozpočet) ---\nconst rozpocty = {};\nconst typKategorie = {};\nfor (const r of naObjekty(prehladTab)) {\n  const k = String(r['Kategória'] || '').trim(); if (!k) continue;\n  if (r['Typ']) typKategorie[k] = String(r['Typ']).trim();\n  if (r['Mesačný rozpočet'] !== '' && r['Mesačný rozpočet'] != null && num(r['Mesačný rozpočet']) > 0) rozpocty[k] = num(r['Mesačný rozpočet']);\n}\n\n// --- súčty po mesiacoch ---\nconst mesiace = Array.from({ length: 12 }, (_, i) => ({ mesiac: i + 1, prijate: 0, prijmyOcakavane: 0, zaplatene: 0, vydavkyOcakavane: 0 }));\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  if (isTrue(r['Zaplatené?'])) mesiace[m].zaplatene += sumaV(r); else mesiace[m].vydavkyOcakavane += sumaV(r);\n}\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']); if (!d || d.getFullYear() !== rok) continue;\n  if (isTrue(r['Prijaté?'])) mesiace[d.getMonth()].prijate += num(r['Suma']); else mesiace[d.getMonth()].prijmyOcakavane += num(r['Suma']);\n}\nmesiace.forEach((m) => { for (const k of ['prijate', 'prijmyOcakavane', 'zaplatene', 'vydavkyOcakavane']) m[k] = round2(m[k]); });\n\n// --- všetky výdavky roka, položky jedného bločku zlúčené do jedného riadku ---\nconst skupiny = {};\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  const d = parseDate(r['Dátum']);\n  const zapl = isTrue(r['Zaplatené?']);\n  const key = [m, iso(d), r['Popis / položky'] || '', r['Kategória'], zapl].join('|');\n  if (!skupiny[key]) {\n    skupiny[key] = { mesiac: m + 1, datum: iso(d), popis: r['Popis / položky'] || r['Kategória'], kategoria: r['Kategória'],\n      typ: r['Typ'] || typKategorie[r['Kategória']] || '', zdroj: r['Zdroj'] || '', ucet: r['Účet'] || '', zaplatene: zapl, suma: 0, poloziek: 0,\n      mena: r['Mena platby'] || 'CZK', sumaPovodna: 0, dlh: r['Dlh (ak splátka)'] || null, riadok: r.row_number, riadky: [] };\n  }\n  const s = skupiny[key];\n  s.suma = round2(s.suma + sumaV(r));\n  s.sumaPovodna = round2(s.sumaPovodna + num(r['Suma platby']));\n  s.poloziek += 1;\n  s.riadky.push(r.row_number);\n}\nconst vydavkyRok = Object.values(skupiny).sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));\n\n// --- tento mesiac ---\nconst kategorie = {};\nfor (const s of vydavkyRok) if (s.mesiac === mesIdx + 1 && s.zaplatene) kategorie[s.kategoria] = round2((kategorie[s.kategoria] || 0) + s.suma);\nconst cakajuce = vydavkyRok.filter((s) => s.mesiac === mesIdx + 1 && !s.zaplatene)\n  .map((s) => ({ typ: 'vydavok', datum: s.datum, popis: s.popis, kategoria: s.kategoria, suma: s.suma, mena: s.mena, sumaPovodna: s.sumaPovodna, dlh: s.dlh, riadok: s.riadok, riadky: s.riadky }));\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']);\n  if (!d || d.getFullYear() !== rok || d.getMonth() !== mesIdx || isTrue(r['Prijaté?'])) continue;\n  cakajuce.push({ typ: 'prijem', datum: iso(d), popis: r['Popis / zdroj príjmu'], suma: round2(num(r['Suma'])), ucet: r['Účet'], riadok: r.row_number });\n}\ncakajuce.sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));\n\n// --- všetky príjmy roka (na zobrazenie a mazanie v appke) ---\nconst prijmyRok = [];\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']);\n  if (!d || d.getFullYear() !== rok) continue;\n  prijmyRok.push({ mesiac: d.getMonth() + 1, datum: iso(d), popis: r['Popis / zdroj príjmu'], suma: round2(num(r['Suma'])), ucet: r['Účet'] || '', prijate: isTrue(r['Prijaté?']), riadok: r.row_number });\n}\nprijmyRok.sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));\n\nconst posledne = vydavkyRok.filter((s) => s.zaplatene && s.datum).slice(0, 15);\n\nreturn [{\n  json: {\n    text: 'ok',\n    data: {\n      meno: vstup.meno, email: vstup.email, rok, dnes: iso(now),\n      ucty, majetokCzk, mesiace, rozpocty, zoznamKategorii: Object.keys(typKategorie), vydavkyRok, prijmyRok,\n      tentoMesiac: { mesiac: mesIdx + 1, kategorie, cakajuce },\n      posledne,\n    },\n  },\n}];\n"
+        "jsCode": "// Z hárkov používateľa poskladá dáta pre všetky obrazovky appky.\n// Vstup: 4 Google Sheets uzly (Prehlad - Vydavky / Prijmy / Ucty / Kategorie).\nconst vstup = $('Najst pouzivatela').first().json;\n// riadky z Google Sheets uzla (prazdny harok vrati jeden prazdny riadok -> odfiltrovat)\nconst riadkyZ = (uzol) => $(uzol).all().map((i) => i.json).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && r[k] !== '' && r[k] != null));\n\nconst round2 = (n) => Math.round(n * 100) / 100;\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  if (v == null || v === '') return 0;\n  const s = String(v).replace(/\\s| /g, '').replace(/Kč|€|CZK|EUR/gi, '').replace(',', '.');\n  const n = parseFloat(s);\n  return isNaN(n) ? 0 : n;\n};\nconst isTrue = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst parseDate = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v || '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst iso = (d) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : null;\n// tabulka (pole riadkov) -> objekty; hlavicka = prvy riadok s aspon 3 vyplnenymi bunkami (nad nou moze byt nadpis)\nconst naObjekty = (values) => {\n  if (!values || !values.length) return [];\n  let hi = values.findIndex((r) => (r || []).filter((x) => String(x ?? '').trim() !== '').length >= 3);\n  if (hi < 0) hi = 0;\n  const h = values[hi].map((x) => String(x ?? '').trim());\n  return values.slice(hi + 1).map((row, i) => {\n    const o = { row_number: hi + i + 2 };\n    h.forEach((k, j) => { if (k) o[k] = (row || [])[j] ?? ''; });\n    return o;\n  });\n};\n\nconst now = new Date();\nconst rok = now.getFullYear();\nconst mesIdx = now.getMonth();\n\nconst vydavky = riadkyZ('Prehlad - Vydavky')\n  .filter((r) => r['Kategória'] && (r['Suma v CZK'] !== '' || r['Suma platby'] !== ''));\nconst prijmy = riadkyZ('Prehlad - Prijmy')\n  .filter((r) => r['Popis / zdroj príjmu'] && r['Suma'] !== '' && r['Suma'] != null);\n\n\nconst sumaV = (r) => num(r['Suma v CZK'] !== '' && r['Suma v CZK'] != null ? r['Suma v CZK'] : r['Suma platby']);\nconst mesiacV = (r) => {\n  const d = parseDate(r['Dátum']);\n  if (d) return d.getFullYear() === rok ? d.getMonth() : null;\n  const m = parseInt(r['Mesiac'], 10);\n  return isNaN(m) ? null : m - 1;\n};\n\n// --- účty: hárok Účty (Účet | Mena | Počiatočný stav | Aktuálny stav | Aktuálny stav v CZK) ---\nconst ucty = riadkyZ('Prehlad - Ucty')\n  .filter((r) => String(r['Účet'] || '').trim() && String(r['Mena'] || '').trim())\n  .map((r) => ({ nazov: String(r['Účet']).trim(), suma: round2(num(r['Aktuálny stav'])), mena: String(r['Mena']).trim().toUpperCase() === 'EUR' ? 'EUR' : 'CZK', sumaCzk: round2(num(r['Aktuálny stav v CZK'])) }));\nconst majetokCzk = round2(ucty.filter((u) => u.mena === 'CZK').reduce((s, u) => s + u.suma, 0));\n\n// --- kategórie: hárok Kategórie (Kategória | Typ | Mesačný rozpočet) ---\nconst rozpocty = {};\nconst typKategorie = {};\nfor (const r of riadkyZ('Prehlad - Kategorie')) {\n  const k = String(r['Kategória'] || '').trim(); if (!k) continue;\n  if (r['Typ']) typKategorie[k] = String(r['Typ']).trim();\n  if (r['Mesačný rozpočet'] !== '' && r['Mesačný rozpočet'] != null && num(r['Mesačný rozpočet']) > 0) rozpocty[k] = num(r['Mesačný rozpočet']);\n}\n\n// --- súčty po mesiacoch ---\nconst mesiace = Array.from({ length: 12 }, (_, i) => ({ mesiac: i + 1, prijate: 0, prijmyOcakavane: 0, zaplatene: 0, vydavkyOcakavane: 0 }));\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  if (isTrue(r['Zaplatené?'])) mesiace[m].zaplatene += sumaV(r); else mesiace[m].vydavkyOcakavane += sumaV(r);\n}\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']); if (!d || d.getFullYear() !== rok) continue;\n  if (isTrue(r['Prijaté?'])) mesiace[d.getMonth()].prijate += num(r['Suma']); else mesiace[d.getMonth()].prijmyOcakavane += num(r['Suma']);\n}\nmesiace.forEach((m) => { for (const k of ['prijate', 'prijmyOcakavane', 'zaplatene', 'vydavkyOcakavane']) m[k] = round2(m[k]); });\n\n// --- všetky výdavky roka, položky jedného bločku zlúčené do jedného riadku ---\nconst skupiny = {};\nfor (const r of vydavky) {\n  const m = mesiacV(r); if (m == null || m < 0 || m > 11) continue;\n  const d = parseDate(r['Dátum']);\n  const zapl = isTrue(r['Zaplatené?']);\n  const key = [m, iso(d), r['Popis / položky'] || '', r['Kategória'], zapl].join('|');\n  if (!skupiny[key]) {\n    skupiny[key] = { mesiac: m + 1, datum: iso(d), popis: r['Popis / položky'] || r['Kategória'], kategoria: r['Kategória'],\n      typ: r['Typ'] || typKategorie[r['Kategória']] || '', zdroj: r['Zdroj'] || '', ucet: r['Účet'] || '', zaplatene: zapl, suma: 0, poloziek: 0,\n      mena: r['Mena platby'] || 'CZK', sumaPovodna: 0, dlh: r['Dlh (ak splátka)'] || null, riadok: r.row_number, riadky: [] };\n  }\n  const s = skupiny[key];\n  s.suma = round2(s.suma + sumaV(r));\n  s.sumaPovodna = round2(s.sumaPovodna + num(r['Suma platby']));\n  s.poloziek += 1;\n  s.riadky.push(r.row_number);\n}\nconst vydavkyRok = Object.values(skupiny).sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));\n\n// --- tento mesiac ---\nconst kategorie = {};\nfor (const s of vydavkyRok) if (s.mesiac === mesIdx + 1 && s.zaplatene) kategorie[s.kategoria] = round2((kategorie[s.kategoria] || 0) + s.suma);\nconst cakajuce = vydavkyRok.filter((s) => s.mesiac === mesIdx + 1 && !s.zaplatene)\n  .map((s) => ({ typ: 'vydavok', datum: s.datum, popis: s.popis, kategoria: s.kategoria, suma: s.suma, mena: s.mena, sumaPovodna: s.sumaPovodna, dlh: s.dlh, riadok: s.riadok, riadky: s.riadky }));\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']);\n  if (!d || d.getFullYear() !== rok || d.getMonth() !== mesIdx || isTrue(r['Prijaté?'])) continue;\n  cakajuce.push({ typ: 'prijem', datum: iso(d), popis: r['Popis / zdroj príjmu'], suma: round2(num(r['Suma'])), ucet: r['Účet'], riadok: r.row_number });\n}\ncakajuce.sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));\n\n// --- všetky príjmy roka (na zobrazenie a mazanie v appke) ---\nconst prijmyRok = [];\nfor (const r of prijmy) {\n  const d = parseDate(r['Dátum']);\n  if (!d || d.getFullYear() !== rok) continue;\n  prijmyRok.push({ mesiac: d.getMonth() + 1, datum: iso(d), popis: r['Popis / zdroj príjmu'], suma: round2(num(r['Suma'])), ucet: r['Účet'] || '', prijate: isTrue(r['Prijaté?']), riadok: r.row_number });\n}\nprijmyRok.sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));\n\nconst posledne = vydavkyRok.filter((s) => s.zaplatene && s.datum).slice(0, 15);\n\nreturn [{\n  json: {\n    text: 'ok',\n    data: {\n      meno: vstup.meno, email: vstup.email, rok, dnes: iso(now),\n      ucty, majetokCzk, mesiace, rozpocty, zoznamKategorii: Object.keys(typKategorie), vydavkyRok, prijmyRok,\n      tentoMesiac: { mesiac: mesIdx + 1, kategorie, cakajuce },\n      posledne,\n    },\n  },\n}];\n"
       },
       "id": "9b7f3861-f953-435f-b266-962efa965f15",
       "name": "Prehlad - spocitat",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        17904,
+        18484,
         14584
       ]
-    },
-    {
-      "parameters": {
-        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $('Najst pouzivatela').first().json.sheetId + '/values/' + encodeURIComponent(\"'Príjmy'!A1:F500\") }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "name": "Sheet - Precitat Prijmy",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        20124,
-        13808
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "id": "817d9049-610d-4dc8-8be1-80b914c2e506",
-      "executeOnce": true
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "24675d8b-ccd9-4e17-ba0c-a052c87e4cf8",
-              "leftValue": "={{ $json.mode }}",
-              "rightValue": "zapis",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "name": "Treba zapisat prijem?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        20564,
-        13808
-      ],
-      "id": "261ebdef-3a8c-404f-b3bc-994f29a745c8"
-    },
-    {
-      "parameters": {
-        "url": "={{ $json.http.url }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {},
-        "method": "POST",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.http.body) }}"
-      },
-      "name": "Sheet - Zapisat prijem",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        20784,
-        13708
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "id": "0e482d9f-bdbc-4d72-8d69-a95f5e65e36e"
-    },
-    {
-      "parameters": {
-        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $('Najst pouzivatela').first().json.sheetId + '/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING&' + [\"Výdavky!A1:O\", \"Príjmy!A1:F\", \"Účty!A1:E30\", \"Kategórie!A1:C50\"].map(r => 'ranges=' + encodeURIComponent(r)).join('&') }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "name": "Prehlad - Nacitat harky",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        17604,
-        14584
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "id": "e8f3303b-44af-497a-ae4f-e7e3e20ca1c4"
     },
     {
       "parameters": {
@@ -1627,35 +1498,13 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $('Najst pouzivatela').first().json.sheetId + '?includeGridData=true&fields=' + encodeURIComponent('sheets(properties(sheetId,title),data(startRow,rowData(values(formattedValue))))') + '&' + $('Najst pouzivatela').first().json.riadkyAkcia.ranges.map(r => 'ranges=' + encodeURIComponent(r)).join('&') }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "name": "Akcia - nacitat riadky",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        17544,
-        12674
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "id": "ae8aa397-6cb1-4a80-8263-ef57581d9623"
-    },
-    {
-      "parameters": {
-        "jsCode": "// Akcie appky nad konkretnymi riadkami harku: zmazat / upravit / rozpocet.\n// Vstup: spreadsheets.get s rozsahmi (hlavicka, ciele riadky, Kategorie) -> overi, ze riadky su stale tie iste,\n// a pripravi jednu POST poziadavku (url + body) pre Google Sheets API.\nconst vstup = $('Najst pouzivatela').first().json;\nconst a = vstup.riadkyAkcia || {};\nconst HAROK = a.harok === 'prijmy' ? 'Príjmy' : a.harok === 'kategorie' ? 'Kategórie' : 'Výdavky';\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\nconst chyba = (text) => [{ json: { ok: false, status: 409, text } }];\nconst stlpec = (i) => String.fromCharCode(65 + i);\nconst base = `https://sheets.googleapis.com/v4/spreadsheets/${vstup.sheetId}`;\n\n// obsah riadkov po harkoch: { 'Výdavky': { 1: [...], 5: [...] }, 'Kategórie': {...} }\nconst harky = {};\nlet sheetIdNum = null;\nfor (const s of $json.sheets || []) {\n  const t = s.properties?.title; if (!t) continue;\n  if (t === HAROK) sheetIdNum = s.properties.sheetId;\n  harky[t] = harky[t] || {};\n  for (const g of s.data || []) {\n    (g.rowData || []).forEach((rd, i) => {\n      harky[t][(g.startRow || 0) + 1 + i] = (rd.values || []).map((v) => v.formattedValue ?? '');\n    });\n  }\n}\nconst tab = harky[HAROK] || {};\nconst hlav = (tab[1] || []).map((x) => String(x).trim());\nconst col = (nazov) => hlav.findIndex((x) => norm(x) === norm(nazov));\n\n// --- rozpočet kategórie ---\nif (a.typ === 'rozpocet') {\n  const kat = harky['Kategórie'] || {};\n  const h = (kat[1] || []).map((x) => norm(x));\n  const ck = h.indexOf(norm('Kategória')), cr = h.indexOf(norm('Mesačný rozpočet'));\n  if (ck < 0 || cr < 0) return chyba('V hárku Kategórie chýba stĺpec „Kategória“ alebo „Mesačný rozpočet“.');\n  const riadok = Object.keys(kat).map(Number).find((r) => r > 1 && norm(kat[r][ck]) === norm(a.kategoria));\n  if (!riadok) return chyba(`Kategóriu „${a.kategoria}“ som v hárku Kategórie nenašiel.`);\n  const suma = a.suma === '' || a.suma == null ? '' : Number(a.suma);\n  if (suma !== '' && !(suma >= 0)) return chyba('Rozpočet musí byť kladné číslo.');\n  return [{ json: { ok: true, text: suma === '' ? `Rozpočet pre ${a.kategoria} zrušený.` : `✅ Rozpočet ${a.kategoria}: ${suma} Kč mesačne.`,\n    url: `${base}/values:batchUpdate`, body: { valueInputOption: 'USER_ENTERED', data: [{ range: `'Kategórie'!${stlpec(cr)}${riadok}`, values: [[suma]] }] } } }];\n}\n\nconst riadky = [...new Set((a.riadky || []).map(Number).filter((n) => Number.isInteger(n) && n > 1))].sort((x, y) => y - x);\nif (!riadky.length) return chyba('Nevybral si žiadny záznam.');\nif (sheetIdNum == null) return chyba(`Hárok „${HAROK}“ som nenašiel.`);\n\n// overenie: riadok nie je prazdny a obsahuje ocakavany popis\nconst ocakavany = norm(a.popis);\nfor (const r of riadky) {\n  const bunky = (tab[r] || []).map(norm);\n  if (!bunky.some((b) => b !== '')) return chyba(`Riadok ${r} je už prázdny – obnov appku a skús znova.`);\n  if (ocakavany && !bunky.some((b) => b === ocakavany || b.includes(ocakavany))) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${r} už nie je „${a.popis}“). Obnov appku a skús znova.`);\n  }\n}\n\n// --- zmazanie ---\nif (a.typ === 'zmazat') {\n  const requests = riadky.map((r) => ({ deleteDimension: { range: { sheetId: sheetIdNum, dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }));\n  const n = riadky.length;\n  return [{ json: { ok: true, text: `🗑️ Zmazané: ${a.popis || 'záznam'}${n > 1 ? ` (${n} ${n < 5 ? 'riadky' : 'riadkov'})` : ''}.`,\n    url: `${base}:batchUpdate`, body: { requests } } }];\n}\n\n// --- úprava ---\nif (a.typ === 'upravit') {\n  const z = a.zmeny || {};\n  const data = [];\n  const nastav = (r, nazov, hodnota) => {\n    const c = col(nazov); if (c < 0) return;\n    data.push({ range: `'${HAROK}'!${stlpec(c)}${r}`, values: [[hodnota]] });\n  };\n  const datum = (iso) => { const m = String(iso || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/); return m ? { text: `${+m[3]}.${+m[2]}.${m[1]}`, mes: +m[2] } : null; };\n  const d = datum(z.datum);\n  const cislo = (v) => Number(String(v ?? '').replace(/\\s/g, '').replace(',', '.'));\n  const jedenRiadok = riadky.length === 1;\n\n  // typ kategórie z hárku Kategórie\n  const kat = harky['Kategórie'] || {};\n  const kh = (kat[1] || []).map((x) => norm(x));\n  const typKat = (k) => { const r = Object.keys(kat).map(Number).find((rr) => rr > 1 && norm(kat[rr][kh.indexOf('kategoria')]) === norm(k)); return r ? kat[r][kh.indexOf('typ')] : null; };\n\n  for (const r of riadky) {\n    if (d) { nastav(r, 'Dátum', d.text); if (HAROK === 'Výdavky') nastav(r, 'Mesiac', d.mes); }\n    if (z.popis != null && String(z.popis).trim()) nastav(r, HAROK === 'Príjmy' ? 'Popis / zdroj príjmu' : 'Popis / položky', String(z.popis).trim());\n    if (z.ucet) nastav(r, 'Účet', z.ucet);\n    if (typeof z.hotovo === 'boolean') nastav(r, HAROK === 'Príjmy' ? 'Prijaté?' : 'Zaplatené?', z.hotovo);\n    if (HAROK === 'Výdavky' && z.kategoria) {\n      nastav(r, 'Kategória', z.kategoria);\n      const t = typKat(z.kategoria); if (t) nastav(r, 'Typ', t);\n    }\n    if (z.suma != null && z.suma !== '' && jedenRiadok) {\n      const s = cislo(z.suma);\n      if (!(s >= 0)) return chyba('Suma musí byť číslo.');\n      if (HAROK === 'Príjmy') nastav(r, 'Suma', s);\n      else {\n        const riadokBunky = tab[r] || [];\n        const mena = String(riadokBunky[col('Mena platby')] ?? 'CZK').toUpperCase();\n        const kurz = mena === 'CZK' ? 1 : cislo(riadokBunky[col('Kurz')]) || null;\n        nastav(r, 'Suma platby', s);\n        if (kurz) { const czk = Math.round(s * kurz * 100) / 100; nastav(r, 'Suma', czk); nastav(r, 'Suma v CZK', czk); }\n      }\n    }\n  }\n  if (!data.length) return chyba('Nič sa nezmenilo.');\n  return [{ json: { ok: true, text: `✏️ Upravené: ${z.popis || a.popis || 'záznam'}.`, url: `${base}/values:batchUpdate`, body: { valueInputOption: 'USER_ENTERED', data } } }];\n}\n\nreturn chyba('Neznáma akcia.');\n"
+        "jsCode": "// Akcie appky nad riadkami harku (zmazat / upravit / rozpocet).\n// Overi, ze riadky su stale tie iste (popis sedi), a pripravi polozky pre Google Sheets uzly:\n//  - zmazat: { row_number } zoradene od najvyssieho (aby sa mazanim neposuvali dalsie)\n//  - upravit / rozpocet: { row_number, <stlpec>: <nova hodnota>, ... }\nconst a = $('Najst pouzivatela').first().json.riadkyAkcia || {};\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\nconst chyba = (text) => [{ json: { chyba: true, text, status: 409 } }];\nconst riadkyHarku = $('Akcia - nacitat harok').all().map((i) => i.json).filter((r) => r && r.row_number);\nconst kategorie = $('Akcia - nacitat kategorie').all().map((i) => i.json).filter((r) => r && r.row_number);\nconst podlaCisla = Object.fromEntries(riadkyHarku.map((r) => [Number(r.row_number), r]));\n\n// --- rozpočet kategórie ---\nif (a.typ === 'rozpocet') {\n  const r = kategorie.find((k) => norm(k['Kategória']) === norm(a.kategoria));\n  if (!r) return chyba(`Kategóriu „${a.kategoria}“ som v hárku Kategórie nenašiel.`);\n  const suma = a.suma === '' || a.suma == null ? '' : Number(a.suma);\n  if (suma !== '' && !(suma >= 0)) return chyba('Rozpočet musí byť kladné číslo.');\n  return [{ json: { row_number: r.row_number, 'Mesačný rozpočet': suma } }];\n}\n\nconst riadky = [...new Set((a.riadky || []).map(Number).filter((n) => Number.isInteger(n) && n > 1))].sort((x, y) => y - x);\nif (!riadky.length) return chyba('Nevybral si žiadny záznam.');\nconst ocakavany = norm(a.popis);\nfor (const n of riadky) {\n  const r = podlaCisla[n];\n  if (!r) return chyba(`Riadok ${n} je už prázdny – obnov appku a skús znova.`);\n  const bunky = Object.entries(r).filter(([k]) => k !== 'row_number').map(([, v]) => norm(v));\n  if (ocakavany && !bunky.some((b) => b === ocakavany || b.includes(ocakavany))) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${n} už nie je „${a.popis}“). Obnov appku a skús znova.`);\n  }\n}\n\nif (a.typ === 'zmazat') return riadky.map((n) => ({ json: { row_number: n } }));\n\nif (a.typ === 'upravit') {\n  const z = a.zmeny || {};\n  const prijem = a.harok === 'prijmy';\n  const m = String(z.datum || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  const cislo = (v) => Number(String(v ?? '').replace(/\\s/g, '').replace(',', '.'));\n  const typKat = (k) => kategorie.find((r) => norm(r['Kategória']) === norm(k))?.['Typ'] || null;\n  const out = [];\n  for (const n of riadky) {\n    const r = podlaCisla[n];\n    const o = { row_number: n };\n    if (m) { o['Dátum'] = `${+m[3]}.${+m[2]}.${m[1]}`; if (!prijem) o['Mesiac'] = +m[2]; }\n    if (z.popis != null && String(z.popis).trim()) o[prijem ? 'Popis / zdroj príjmu' : 'Popis / položky'] = String(z.popis).trim();\n    if (z.ucet) o['Účet'] = z.ucet;\n    if (typeof z.hotovo === 'boolean') o[prijem ? 'Prijaté?' : 'Zaplatené?'] = z.hotovo;\n    if (!prijem && z.kategoria) { o['Kategória'] = z.kategoria; const t = typKat(z.kategoria); if (t) o['Typ'] = t; }\n    if (z.suma != null && z.suma !== '' && riadky.length === 1) {\n      const s = cislo(z.suma);\n      if (!(s >= 0)) return chyba('Suma musí byť číslo.');\n      if (prijem) o['Suma'] = s;\n      else {\n        const mena = String(r['Mena platby'] || 'CZK').toUpperCase();\n        const kurz = mena === 'CZK' ? 1 : cislo(r['Kurz']) || null;\n        o['Suma platby'] = s;\n        if (kurz) { const czk = Math.round(s * kurz * 100) / 100; o['Suma'] = czk; o['Suma v CZK'] = czk; }\n      }\n    }\n    if (Object.keys(o).length > 1) out.push({ json: o });\n  }\n  if (!out.length) return chyba('Nič sa nezmenilo.');\n  return out;\n}\nreturn chyba('Neznáma akcia.');\n"
       },
       "name": "Akcia - skontrolovat",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        17784,
+        17984,
         12674
       ],
       "id": "b626418c-75fa-43c4-81ad-bbe715602b23"
@@ -1672,7 +1521,7 @@
           "conditions": [
             {
               "id": "a247782a-6755-49fa-b59b-a053624d0582",
-              "leftValue": "={{ $json.ok }}",
+              "leftValue": "={{ !$json.chyba }}",
               "rightValue": "true",
               "operator": {
                 "type": "boolean",
@@ -1690,49 +1539,24 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        18024,
+        18204,
         12674
       ],
       "id": "441d7508-ccc9-44a8-be2b-213ccfeb6a6e"
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "={{ $json.url }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.body) }}",
-        "options": {}
-      },
-      "name": "Akcia - zapisat do harku",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        18264,
-        12574
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "id": "da0100a3-bb77-438f-8a46-1bbe312ae50d"
-    },
-    {
-      "parameters": {
-        "jsCode": "const p = $('Akcia - skontrolovat').first().json;\nreturn [{ json: { text: p.text, status: 200 } }];"
+        "jsCode": "// Text odpovede pre appku po uspesnej akcii\nconst a = $('Najst pouzivatela').first().json.riadkyAkcia || {};\nconst n = (a.riadky || []).length;\nlet text = 'Hotovo.';\nif (a.typ === 'zmazat') text = `🗑️ Zmazané: ${a.popis || 'záznam'}${n > 1 ? ` (${n} ${n < 5 ? 'riadky' : 'riadkov'})` : ''}.`;\nif (a.typ === 'upravit') text = `✏️ Upravené: ${(a.zmeny && a.zmeny.popis) || a.popis || 'záznam'}.`;\nif (a.typ === 'rozpocet') text = a.suma === '' || a.suma == null ? `Rozpočet pre ${a.kategoria} zrušený.` : `✅ Rozpočet ${a.kategoria}: ${a.suma} Kč mesačne.`;\nreturn [{ json: { text, status: 200 } }];\n"
       },
       "name": "Akcia - odpoved",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        18504,
-        12574
+        18864,
+        12554
       ],
-      "id": "4512f01e-4318-4c07-8c4d-3111cf561ed0"
+      "id": "4512f01e-4318-4c07-8c4d-3111cf561ed0",
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -1772,29 +1596,7 @@
     },
     {
       "parameters": {
-        "url": "https://sheets.googleapis.com/v4/spreadsheets/1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48/values/A1:H500",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "name": "Pripomienky - pouzivatelia",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        16144,
-        15200
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "id": "3f4947d0-3714-4665-aa22-1ae94a1098ce"
-    },
-    {
-      "parameters": {
-        "jsCode": "// Pouzivatelia s Telegramom (len tym vieme poslat spravu)\nconst vals = $input.first().json.values || [];\nconst h = (vals[0] || []).map((x) => String(x ?? '').trim().toLowerCase());\nreturn vals.slice(1)\n  .map((r) => Object.fromEntries(h.map((k, j) => [k, (r || [])[j] ?? ''])))\n  .filter((u) => String(u.telegram_chat_id).trim() && String(u.sheet_id).trim() && String(u.aktivny).toUpperCase() !== 'FALSE')\n  .map((u) => ({ json: { chatId: String(u.telegram_chat_id).trim(), sheetId: String(u.sheet_id).trim(), meno: u.meno || '' } }));"
+        "jsCode": "// Pouzivatelia s Telegramom (len tym vieme poslat spravu)\nreturn $input.all().map((i) => i.json)\n  .filter((u) => String(u.telegram_chat_id ?? '').trim() && String(u.sheet_id ?? '').trim() && String(u.aktivny).toUpperCase() !== 'FALSE')\n  .map((u) => ({ json: { chatId: String(u.telegram_chat_id).trim(), sheetId: String(u.sheet_id).trim(), meno: u.meno || '' } }));"
       },
       "name": "Pripomienky - komu",
       "type": "n8n-nodes-base.code",
@@ -1807,30 +1609,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $json.sheetId + '/values/' + encodeURIComponent(\"'Výdavky'!A1:O\") + '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING' }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "name": "Pripomienky - nacitat vydavky",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        16624,
-        15200
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
-      "id": "8de8d765-8903-4f6e-aba0-cfd835d626bf",
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "// Ranna pripomienka: pre kazdeho pouzivatela s Telegramom najde nezaplatene vydavky\n// po splatnosti, dnes a zajtra a posle jednu spravu. Ak nic nie je, neposiela nic.\nconst komu = $('Pripomienky - komu').all();\nconst kc = (n) => Math.round(n).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč';\nconst parse = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v ?? '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst num = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\\d,.-]/g, '').replace(',', '.')) || 0;\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst dnes = new Date(); dnes.setHours(0, 0, 0, 0);\nconst zajtra = new Date(dnes); zajtra.setDate(dnes.getDate() + 1);\nconst pred30 = new Date(dnes); pred30.setDate(dnes.getDate() - 30);\n\nconst out = [];\n$input.all().forEach((item, i) => {\n  const u = komu[i]?.json; if (!u) return;\n  const vals = item.json.values || [];\n  const h = (vals[0] || []).map((x) => String(x ?? '').trim());\n  const c = (n) => h.indexOf(n);\n  const skupiny = {};\n  for (const r of vals.slice(1)) {\n    if (!r || jeAno(r[c('Zaplatené?')])) continue;\n    const d = parse(r[c('Dátum')]); if (!d || d > zajtra || d < pred30) continue;\n    const popis = r[c('Popis / položky')] || r[c('Kategória')] || 'Platba';\n    const k = `${d.getTime()}|${popis}`;\n    skupiny[k] = skupiny[k] || { d, popis, suma: 0 };\n    skupiny[k].suma += num(r[c('Suma v CZK')] !== '' && r[c('Suma v CZK')] != null ? r[c('Suma v CZK')] : r[c('Suma platby')]);\n  }\n  const p = Object.values(skupiny).sort((a, b) => a.d - b.d);\n  if (!p.length) return;\n  const riadok = (x) => `• ${x.popis} – ${kc(x.suma)}`;\n  const po = p.filter((x) => x.d < dnes), dnesP = p.filter((x) => +x.d === +dnes), zajtraP = p.filter((x) => +x.d === +zajtra);\n  let text = `☀️ Dobré ráno${u.meno ? ', ' + u.meno : ''}!`;\n  if (dnesP.length) text += `\\n\\n📌 Dnes treba zaplatiť:\\n${dnesP.map(riadok).join('\\n')}`;\n  if (zajtraP.length) text += `\\n\\n🗓️ Zajtra:\\n${zajtraP.map(riadok).join('\\n')}`;\n  if (po.length) text += `\\n\\n⚠️ Po splatnosti:\\n${po.map((x) => `${riadok(x)} (${x.d.getDate()}.${x.d.getMonth() + 1}.)`).join('\\n')}`;\n  text += '\\n\\nKeď zaplatíš, daj v appke „Zaplatené“ alebo napíš „zaplatil som …“.';\n  out.push({ json: { chatId: u.chatId, text } });\n});\nreturn out;\n"
+        "jsCode": "// Ranna pripomienka: pre kazdeho pouzivatela s Telegramom najde nezaplatene vydavky\n// po splatnosti, dnes a zajtra a posle jednu spravu. Ak nic nie je, neposiela nic.\nconst komu = $('Pripomienky - komu').all();\nconst kc = (n) => Math.round(n).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč';\nconst parse = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v ?? '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst num = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\\d,.-]/g, '').replace(',', '.')) || 0;\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst dnes = new Date(); dnes.setHours(0, 0, 0, 0);\nconst zajtra = new Date(dnes); zajtra.setDate(dnes.getDate() + 1);\nconst pred30 = new Date(dnes); pred30.setDate(dnes.getDate() - 30);\n\nconst out = [];\nconst podla = {};\nfor (const it of $input.all()) {\n  const idx = Array.isArray(it.pairedItem) ? it.pairedItem[0]?.item : it.pairedItem?.item;\n  (podla[idx ?? 0] = podla[idx ?? 0] || []).push(it.json);\n}\nkomu.forEach((k, i) => {\n  const u = k.json;\n  const skupiny = {};\n  for (const r of podla[i] || []) {\n    if (!r || jeAno(r['Zaplatené?'])) continue;\n    const d = parse(r['Dátum']); if (!d || d > zajtra || d < pred30) continue;\n    const popis = r['Popis / položky'] || r['Kategória'] || 'Platba';\n    const kk = `${d.getTime()}|${popis}`;\n    skupiny[kk] = skupiny[kk] || { d, popis, suma: 0 };\n    skupiny[kk].suma += num(r['Suma v CZK'] !== '' && r['Suma v CZK'] != null ? r['Suma v CZK'] : r['Suma platby']);\n  }\n  const p = Object.values(skupiny).sort((a, b) => a.d - b.d);\n  if (!p.length) return;\n  const riadok = (x) => `• ${x.popis} – ${kc(x.suma)}`;\n  const po = p.filter((x) => x.d < dnes), dnesP = p.filter((x) => +x.d === +dnes), zajtraP = p.filter((x) => +x.d === +zajtra);\n  let text = `☀️ Dobré ráno${u.meno ? ', ' + u.meno : ''}!`;\n  if (dnesP.length) text += `\\n\\n📌 Dnes treba zaplatiť:\\n${dnesP.map(riadok).join('\\n')}`;\n  if (zajtraP.length) text += `\\n\\n🗓️ Zajtra:\\n${zajtraP.map(riadok).join('\\n')}`;\n  if (po.length) text += `\\n\\n⚠️ Po splatnosti:\\n${po.map((x) => `${riadok(x)} (${x.d.getDate()}.${x.d.getMonth() + 1}.)`).join('\\n')}`;\n  text += '\\n\\nKeď zaplatíš, daj v appke „Zaplatené“ alebo napíš „zaplatil som …“.';\n  out.push({ json: { chatId: u.chatId, text } });\n});\nreturn out;\n"
       },
       "name": "Pripomienky - pripravit spravu",
       "type": "n8n-nodes-base.code",
@@ -1880,6 +1659,698 @@
         15040
       ],
       "id": "228cf062-78e8-437f-a84c-aa645e645942"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Používatelia"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Sheet - Nacitat pouzivatelov",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        16624,
+        13434
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "bc133d3a-52a3-4128-9083-c8d288726afe",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Výdavky"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Prehlad - Vydavky",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        17604,
+        14584
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "bb572799-d507-4b05-9c97-4247e614e5ae",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Príjmy"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Prehlad - Prijmy",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        17824,
+        14584
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "e28c7329-c171-48ed-b63d-5b0f94c21427",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Účty"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Prehlad - Ucty",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        18044,
+        14584
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "17f0c185-6d0c-4190-8293-a5aee90e7285",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Kategórie"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Prehlad - Kategorie",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        18264,
+        14584
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "1bf0f15a-2eb3-4194-9129-6c1ca3df5a6f",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Príjmy"
+        },
+        "options": {}
+      },
+      "name": "Sheet - Precitat Prijmy",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        20124,
+        13808
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "7d12848c-6c17-429d-810c-1558307d712a",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5fe6656d-d285-4870-918d-c6676ebdfa91",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "528e0a69-b416-4881-b05e-11a491ac32f6",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "append",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "append"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Prijem - oznacit alebo zapisat?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        20564,
+        13808
+      ],
+      "id": "5dad31cb-768a-41ed-b978-02bdace36529"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "updateRows",
+        "options": {}
+      },
+      "name": "Rozdelit update prijmu",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        20784,
+        13708
+      ],
+      "id": "4ed417c6-1fb6-43f2-9b0f-4067432f8154"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "prijemRows",
+        "options": {}
+      },
+      "name": "Rozdelit novy prijem",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        20784,
+        13908
+      ],
+      "id": "bcf2d9c7-1824-4782-88ee-6d78e8628d25"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Príjmy"
+        },
+        "options": {},
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "name": "Sheet - Oznacit prijem ako prijaty",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        21004,
+        13708
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "1fbc06d1-aee9-4f47-a952-ec03d7eefcc5"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Príjmy"
+        },
+        "options": {},
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "name": "Sheet - Zapis do Prijmy",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        21004,
+        13908
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "3a14d174-e763-4a41-a7e5-88eb3e071e98"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ ({ prijmy: 'Príjmy', kategorie: 'Kategórie' })[$('Najst pouzivatela').first().json.riadkyAkcia.harok] || 'Výdavky' }}"
+        },
+        "options": {}
+      },
+      "name": "Akcia - nacitat harok",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        17544,
+        12674
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "4cc398da-19db-4936-b8b0-2f46cd1c37fc",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Kategórie"
+        },
+        "options": {}
+      },
+      "name": "Akcia - nacitat kategorie",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        17764,
+        12674
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "518dc856-0db4-49bc-850e-dbf843a30abe",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "789b2003-bb07-4529-b271-ca7502b67735",
+                    "leftValue": "={{ $('Najst pouzivatela').first().json.riadkyAkcia.typ }}",
+                    "rightValue": "zmazat",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "zmazat"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7ea37bf9-9084-4427-9d52-89c49aacaf15",
+                    "leftValue": "={{ $('Najst pouzivatela').first().json.riadkyAkcia.typ }}",
+                    "rightValue": "upravit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "upravit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "295dee55-441b-488e-89c7-65a11b6c2814",
+                    "leftValue": "={{ $('Najst pouzivatela').first().json.riadkyAkcia.typ }}",
+                    "rightValue": "rozpocet",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "rozpocet"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Akcia - co spravit?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        18424,
+        12614
+      ],
+      "id": "416b665c-2219-427b-8e2e-8787f119618a"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ ({ prijmy: 'Príjmy', kategorie: 'Kategórie' })[$('Najst pouzivatela').first().json.riadkyAkcia.harok] || 'Výdavky' }}"
+        },
+        "options": {},
+        "toDelete": "rows",
+        "startIndex": "={{ $json.row_number }}",
+        "numberToDelete": 1
+      },
+      "name": "Sheet - Zmazat riadok",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        18644,
+        12474
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "c7925911-27ae-4142-a3e7-4cae5e2a64ea"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ ({ prijmy: 'Príjmy', kategorie: 'Kategórie' })[$('Najst pouzivatela').first().json.riadkyAkcia.harok] || 'Výdavky' }}"
+        },
+        "options": {},
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "name": "Sheet - Upravit riadok",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        18644,
+        12634
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "fda0cd79-631f-4974-a29a-c61c08ae21f5"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Používatelia"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Pripomienky - pouzivatelia",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        16144,
+        15200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "73be398d-2d0b-4b3f-a27b-9507ec254c90",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Výdavky"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Pripomienky - nacitat vydavky",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        16624,
+        15200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "eb67844a-4e33-45d6-aaff-61fca93ff9ab",
+      "onError": "continueRegularOutput"
     }
   ],
   "pinData": {},
@@ -2381,7 +2852,7 @@
       "main": [
         [
           {
-            "node": "Treba zapisat prijem?",
+            "node": "Prijem - oznacit alebo zapisat?",
             "type": "main",
             "index": 0
           },
@@ -2573,17 +3044,6 @@
         ]
       ]
     },
-    "Sheet - Nacitat pouzivatelov": {
-      "main": [
-        [
-          {
-            "node": "Najst pouzivatela",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Najst pouzivatela": {
       "main": [
         [
@@ -2628,7 +3088,7 @@
       "main": [
         [
           {
-            "node": "Prehlad - Nacitat harky",
+            "node": "Prehlad - Vydavky",
             "type": "main",
             "index": 0
           }
@@ -2711,45 +3171,11 @@
         ]
       ]
     },
-    "Sheet - Precitat Prijmy": {
-      "main": [
-        [
-          {
-            "node": "Priprav novy prijem riadok",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Treba zapisat prijem?": {
-      "main": [
-        [
-          {
-            "node": "Sheet - Zapisat prijem",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        []
-      ]
-    },
-    "Prehlad - Nacitat harky": {
-      "main": [
-        [
-          {
-            "node": "Prehlad - spocitat",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Je akcia s riadkami?": {
       "main": [
         [
           {
-            "node": "Akcia - nacitat riadky",
+            "node": "Akcia - nacitat harok",
             "type": "main",
             "index": 0
           }
@@ -2757,17 +3183,6 @@
         [
           {
             "node": "Je prehlad?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Akcia - nacitat riadky": {
-      "main": [
-        [
-          {
-            "node": "Akcia - skontrolovat",
             "type": "main",
             "index": 0
           }
@@ -2789,7 +3204,7 @@
       "main": [
         [
           {
-            "node": "Akcia - zapisat do harku",
+            "node": "Akcia - co spravit?",
             "type": "main",
             "index": 0
           }
@@ -2797,17 +3212,6 @@
         [
           {
             "node": "Odpoved - kam?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Akcia - zapisat do harku": {
-      "main": [
-        [
-          {
-            "node": "Akcia - odpoved",
             "type": "main",
             "index": 0
           }
@@ -2836,17 +3240,6 @@
         ]
       ]
     },
-    "Pripomienky - pouzivatelia": {
-      "main": [
-        [
-          {
-            "node": "Pripomienky - komu",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Pripomienky - komu": {
       "main": [
         [
@@ -2858,22 +3251,208 @@
         ]
       ]
     },
-    "Pripomienky - nacitat vydavky": {
+    "Pripomienky - pripravit spravu": {
       "main": [
         [
           {
-            "node": "Pripomienky - pripravit spravu",
+            "node": "Pripomienky - poslat na Telegram",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Pripomienky - pripravit spravu": {
+    "Sheet - Nacitat pouzivatelov": {
       "main": [
         [
           {
-            "node": "Pripomienky - poslat na Telegram",
+            "node": "Najst pouzivatela",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Vydavky": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - Prijmy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Prijmy": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - Ucty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Ucty": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - Kategorie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Kategorie": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - spocitat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Precitat Prijmy": {
+      "main": [
+        [
+          {
+            "node": "Priprav novy prijem riadok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prijem - oznacit alebo zapisat?": {
+      "main": [
+        [
+          {
+            "node": "Rozdelit update prijmu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rozdelit novy prijem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rozdelit update prijmu": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Oznacit prijem ako prijaty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rozdelit novy prijem": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Zapis do Prijmy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Akcia - nacitat harok": {
+      "main": [
+        [
+          {
+            "node": "Akcia - nacitat kategorie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Akcia - nacitat kategorie": {
+      "main": [
+        [
+          {
+            "node": "Akcia - skontrolovat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Akcia - co spravit?": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Zmazat riadok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Upravit riadok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Upravit riadok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Zmazat riadok": {
+      "main": [
+        [
+          {
+            "node": "Akcia - odpoved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Upravit riadok": {
+      "main": [
+        [
+          {
+            "node": "Akcia - odpoved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripomienky - pouzivatelia": {
+      "main": [
+        [
+          {
+            "node": "Pripomienky - komu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripomienky - nacitat vydavky": {
+      "main": [
+        [
+          {
+            "node": "Pripomienky - pripravit spravu",
             "type": "main",
             "index": 0
           }

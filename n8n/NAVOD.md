@@ -58,7 +58,7 @@ Odpoveď vždy: `{ "ok": true/false, "text": "…správa ako od bota…", "data"
 ## Aktualizácia workflowu
 Aktuálna verzia je vždy v tomto repozitári: `n8n/Cashflow - Appka + Telegram.json`.
 1. V n8n otvor workflow → **⋯ → Import from File** a vyber nový súbor (prepíše uzly v otvorenom workflowe), alebo ho importuj ako nový a starý daj **Unpublish**.
-2. Skontroluj Google prihlásenie v uzloch, ktoré čítajú/zapisujú hárky (HTTP uzly „Prehlad - Nacitat harky“, „Sheet - Precitat Prijmy 2026“, „Sheet - Zapisat prijem“).
+2. Skontroluj Google prihlásenie v Google Sheets uzloch (ak niektorý hlási chýbajúce credentials, vyber „Google Sheets account“).
 3. **Publish**.
 
 Hárky si hlavičku hľadajú samé (môže byť nad ňou nadpis). Rozpočty pre obrazovku Kategórie sa berú z hárku **Prehľad**: bunka „Rozpočet“, kategória je bunka vľavo.
