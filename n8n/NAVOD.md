@@ -1,0 +1,64 @@
+# Cashflow – n8n workflow: návod na nastavenie
+
+## Čo je v novom workflow
+
+```
+Telegram Trigger (zatiaľ vypnutý) ─► Normalizovať vstup (Telegram) ─┐
+Webhook /cashflow/zaznam ─┐                                         ├─► Načítať používateľov ─► Nájsť používateľa
+Webhook /cashflow/prehlad ┴─► Google – overiť prihlásenie ─► Normalizovať vstup (App) ─┘
+        │
+        ├─ neznámy / neprihlásený ─► odpoveď „nie si zaregistrovaný“
+        ├─ prehľad ─► načíta Výdavky, Príjmy, Súhrn účtov ─► vráti JSON pre appku
+        └─ záznam  ─► tvoj pôvodný workflow (bloček, príkazy, presuny, plánovanie…)
+                         └─► Odpoveď – kam? ─► appka (Respond to Webhook) / Telegram
+```
+
+* Každý Google Sheets uzol zapisuje do hárku **toho používateľa, ktorý píše** (stĺpec `sheet_id` v tabuľke Používatelia).
+* Zoznam účtov pre AI sa berie z tabuľky Používatelia (stĺpec `ucty`, oddelené bodkočiarkou).
+* Telegram teraz funguje len pre registrované chat ID. Neregistrovanému bot odpíše jeho chat ID, aby si ho mohol zapísať.
+
+## 1. Import do n8n
+1. n8n → **Workflows → Import from File** → `n8n/Cashflow - Appka + Telegram.json` (z tohto repozitára).
+2. Skontroluj prihlasovacie údaje (credentials) – mali by sa naviazať samé (Google Sheets, Gemini, Telegram). Ak nie, vyber ich v uzloch s červeným trojuholníkom.
+3. Pôvodný workflow **nechaj zapnutý**. V novom je Telegram Trigger zatiaľ vypnutý, aby si nekradli správy (Telegram bot vie posielať správy iba jednému workflow naraz).
+
+## 2. Google prihlásenie (Client ID) – cca 10 minút
+1. Otvor <https://console.cloud.google.com/> → vytvor projekt, napr. „Cashflow appka“.
+2. **APIs & Services → OAuth consent screen**: typ *External*, názov appky, tvoj e‑mail. V časti *Test users* pridaj seba a priateľku.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID** → typ *Web application*.
+4. **Authorized JavaScript origins**: pridaj
+   * `http://localhost:5173` (na skúšanie)
+   * adresu appky na Vercel (napr. `https://cashflow-xyz.vercel.app`) – doplníme, keď ju budeme mať.
+5. Skopíruj **Client ID** (končí na `.apps.googleusercontent.com`).
+6. V n8n otvor uzol **Normalizovat vstup (App)** a na riadku `GOOGLE_CLIENT_ID = '...'` ho vlož.
+
+## 3. Tabuľka Používatelia
+Súbor **Cashflow – Používatelia** v tvojom Drive:
+
+| email | meno | sheet_id | telegram_chat_id | ucty | aktivny |
+|---|---|---|---|---|---|
+| Google e‑mail | meno | ID hárku z URL | voliteľné | `Osobný účet;Cash;…` | TRUE / FALSE |
+
+* Priateľkin riadok: prepíš `DOPLN_EMAIL_PRIATELKY@gmail.com` na jej Google e‑mail.
+* Pre Telegram doplň do svojho riadku `telegram_chat_id` (nájdeš ho v starších spusteniach pôvodného workflow: Telegram Trigger → `message.chat.id`).
+
+## 4. Prepnutie Telegramu na nový workflow (až keď bude appka otestovaná)
+1. V pôvodnom workflow vypni prepínač **Active**.
+2. V novom workflow zapni uzol **Telegram Trigger** (pravý klik → Activate) a ulož.
+3. Zapni nový workflow (Active).
+
+## Adresy pre appku
+* `POST https://mojeautomatizace.eu/webhook/cashflow/zaznam`
+  telo: `{ "idToken": "...", "text": "zaplatil som nájom" }` alebo `{ "idToken": "...", "image": "<base64>", "mimeType": "image/jpeg", "ucet": "Cash" }`
+* `POST https://mojeautomatizace.eu/webhook/cashflow/prehlad`
+  telo: `{ "idToken": "..." }` → vráti účty, mesačné súčty, čakajúce platby a posledné pohyby.
+
+Odpoveď vždy: `{ "ok": true/false, "text": "…správa ako od bota…", "data": {…} }`.
+
+## Aktualizácia workflowu
+Aktuálna verzia je vždy v tomto repozitári: `n8n/Cashflow - Appka + Telegram.json`.
+1. V n8n otvor workflow → **⋯ → Import from File** a vyber nový súbor (prepíše uzly v otvorenom workflowe), alebo ho importuj ako nový a starý daj **Unpublish**.
+2. Skontroluj Google prihlásenie v uzloch, ktoré čítajú/zapisujú hárky (HTTP uzly „Prehlad - Nacitat harky“, „Sheet - Precitat Prijmy 2026“, „Sheet - Zapisat prijem“).
+3. **Publish**.
+
+Hárky si hlavičku hľadajú samé (môže byť nad ňou nadpis). Rozpočty pre obrazovku Kategórie sa berú z hárku **Prehľad**: bunka „Rozpočet“, kategória je bunka vľavo.
