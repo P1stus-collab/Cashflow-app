@@ -1,4 +1,4 @@
-import { kc, kedy, datumKratko, MESIACE } from './format';
+import { kc, kedy, datumKratko, MESIACE, povodnaSuma } from './format';
 import { PrijmyVydavkyGraf, Legenda } from './charts';
 import { prognoza } from './forecast';
 
@@ -19,7 +19,7 @@ export function PlatbaRiadok({ p, akcia }) {
       <div className="platba-datum"><b>{p.datum ? Number(p.datum.slice(8)) : '–'}</b><span>{p.datum ? MESIACE[Number(p.datum.slice(5, 7)) - 1].slice(0, 3) : ''}</span></div>
       <div className="platba-text">
         <b>{p.popis}</b>
-        <span>{p.typ === 'prijem' ? `Príjem · ${p.ucet || ''}` : `${p.kategoria}${p.mena === 'EUR' && p.sumaPovodna ? ` · ${p.sumaPovodna} €` : ''}`}{n && !p.zaplatene ? ` · ${poSplatnosti ? 'po splatnosti' : n}` : ''}</span>
+        <span>{p.typ === 'prijem' ? `Príjem · ${p.ucet || ''}${povodnaSuma(p)}` : `${p.kategoria}${povodnaSuma(p)}`}{n && !p.zaplatene ? ` · ${poSplatnosti ? 'po splatnosti' : n}` : ''}</span>
       </div>
       <div className="platba-vpravo">
         <div className={`platba-suma ${p.typ === 'prijem' ? 'plus' : ''}`}>{p.typ === 'prijem' ? '+ ' : '− '}{kc(p.suma)}</div>
@@ -33,7 +33,7 @@ export default function Prehlad({ data, onTab }) {
   const pg = prognoza(data, 3);
   const cur = data.tentoMesiac.mesiac;
   const m = data.mesiace[cur - 1];
-  const eur = data.ucty.filter((u) => u.mena === 'EUR');
+  const cudzie = data.ucty.filter((u) => u.mena !== 'CZK' && u.suma);
   const vyplata = data.tentoMesiac.cakajuce.find((p) => p.typ === 'prijem');
   const kat = Object.entries(data.tentoMesiac.kategorie).sort((a, b) => b[1] - a[1]);
   const katMax = Math.max(1, ...kat.map((k) => k[1]));
@@ -46,7 +46,7 @@ export default function Prehlad({ data, onTab }) {
         <div className="kpi hlavne">
           <span>Majetok spolu</span>
           <b>{kc(data.majetokCzk)}</b>
-          <small>{eur.map((u) => `+ ${kc(u.suma, 'EUR')}`).join(' ')} {eur.length ? '· ' : ''}koniec mesiaca ≈ {kc(pg.koniecMesiaca)}</small>
+          <small>{cudzie.length ? `z toho ${cudzie.map((u) => kc(u.suma, u.mena)).join(' + ')} · ` : ''}koniec mesiaca ≈ {kc(pg.koniecMesiaca)}</small>
         </div>
         <div className="kpi">
           <span>Príjmy – {MESIACE[cur - 1]}</span>
@@ -93,7 +93,7 @@ export default function Prehlad({ data, onTab }) {
         </Karta>
         <Karta titulok="Účty">
           {data.ucty.map((u) => (
-            <div key={u.nazov} className="riadok"><span>{u.nazov}</span><b>{kc(u.suma, u.mena)}</b></div>
+            <div key={u.nazov} className="riadok"><span>{u.nazov}{u.mena !== 'CZK' && u.sumaCzk != null ? <small>≈ {kc(u.sumaCzk)}</small> : null}</span><b>{kc(u.suma, u.mena)}</b></div>
           ))}
         </Karta>
         <Karta titulok="Posledné pohyby">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { kc, datumKratko } from './format';
+import { kc, datumKratko, povodnaSuma } from './format';
 import { KolacGraf } from './charts';
 import { PREDVOLBY, rozsah, predosle, vRozsahu, mimoDat, odhadniDenVyplaty, dniMedzi, iso } from './obdobie';
 import { Karta } from './Prehlad';
@@ -155,7 +155,7 @@ export default function Kategorie({ data, onZapisane }) {
                     <div key={i} className="riadok">
                       <span>
                         <b>{p.popis}{p.poloziek > 1 ? ` · ${p.poloziek} položiek` : ''}</b>
-                        <small>{datumKratko(p.datum)}{p.ucet ? ` · ${p.ucet}` : ''}{p.mena === 'EUR' && p.sumaPovodna ? ` · ${p.sumaPovodna} €` : ''}</small>
+                        <small>{datumKratko(p.datum)}{p.ucet ? ` · ${p.ucet}` : ''}{povodnaSuma(p)}</small>
                       </span>
                       <span className="kat-vpravo">
                         <span className="kat-suma">

@@ -8,8 +8,10 @@ const PRIKLADY = [
   'dostal som 1000 od Fledy',
   'previedol som 2000 z osobného na sporiaci účet',
   'kino 350 Kč z cashu',
+  'obed v Rakúsku 24 €',
   'Netflix 329 Kč každý mesiac k 5., naplánuj do konca roka',
   'čo ma tento mesiac ešte čaká?',
+  'koľko som minul na jedlo?',
 ];
 
 export default function Pridat({ data, onZapisane }) {
@@ -20,7 +22,7 @@ export default function Pridat({ data, onZapisane }) {
   const [posiela, setPosiela] = useState(false);
   const [log, setLog] = useState([]);
   const fileRef = useRef(null);
-  const ucty = (data?.ucty || []).filter((u) => u.mena === 'CZK' && !/invest/i.test(u.nazov)).map((u) => u.nazov);
+  const ucty = (data?.ucty || []).filter((u) => !/invest/i.test(u.nazov)).map((u) => u.nazov);
 
   async function vyberFoto(e) {
     const f = e.target.files?.[0];

@@ -377,3 +377,22 @@ dialog.vzhlad-dialog form { padding: 0; }
   .kat-karta summary { padding: 14px; }
   .kat-zoznam { padding: 0 14px 10px; }
 }
+
+/* --- Asistent (AI chat) --- */
+.asistent .chat-karta { min-height: calc(100vh - 220px); }
+.chat-uvod p { margin: 0 0 12px; color: var(--text2); font-size: 15px; line-height: 1.5; }
+.chat-spravy { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.chat-ja { align-self: flex-end; background: var(--modra); color: #fff; padding: 10px 14px; border-radius: 16px 16px 4px 16px; font-size: 15px; max-width: 85%; white-space: pre-line; }
+.chat-ai { align-self: flex-start; background: var(--pozadie); padding: 10px 14px; border-radius: 16px 16px 16px 4px; font-size: 15px; max-width: 92%; line-height: 1.5; }
+.chat-ai p { margin: 0 0 6px; } .chat-ai p:last-child { margin: 0; }
+.chat-ai ul { margin: 4px 0 6px; padding-left: 20px; } .chat-ai li { margin: 2px 0; }
+.chat-ai.chyba { color: #B42318; }
+.chat-ai.pise { display: flex; gap: 4px; padding: 14px; }
+.chat-ai.pise span { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); animation: bodka 1s infinite ease-in-out; }
+.chat-ai.pise span:nth-child(2) { animation-delay: .15s; } .chat-ai.pise span:nth-child(3) { animation-delay: .3s; }
+@keyframes bodka { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.chat-vstup { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 0; background: var(--karta); padding-top: 8px; }
+.chat-vstup textarea { flex: 1; resize: none; border: 1px solid var(--ciara2); border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; min-height: 48px; max-height: 140px; }
+.chat-vstup .primarne { padding: 0 16px; }
+@media (max-width: 860px) { .asistent .chat-karta { min-height: calc(100vh - 260px); } .chat-vstup { bottom: calc(64px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .chat-ai.pise span { animation: none; } }

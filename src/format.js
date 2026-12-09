@@ -1,10 +1,20 @@
 export const MESIACE = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
 export const MESIACE_SKR = ['jan', 'feb', 'mar', 'apr', 'máj', 'jún', 'júl', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
+const ZNAKY = { CZK: 'Kč', EUR: '€', USD: '$', GBP: '£', PLN: 'zł', HUF: 'Ft', CHF: 'CHF' };
+export const znakMeny = (mena = 'CZK') => ZNAKY[mena] || mena;
+
 export function kc(n, mena = 'CZK') {
-  const s = Math.round(Number(n) || 0).toLocaleString('sk-SK');
-  return mena === 'EUR' ? `${s} €` : `${s} Kč`;
+  const v = Number(n) || 0;
+  // cudzie meny s centami (40,50 €), koruny zaokrúhlené
+  const s = mena === 'CZK' || mena === 'HUF' ? Math.round(v).toLocaleString('sk-SK')
+    : v.toLocaleString('sk-SK', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  return `${s} ${znakMeny(mena)}`;
 }
+
+export const jeCudziaMena = (p) => !!(p && p.mena && p.mena !== 'CZK' && p.sumaPovodna);
+// „ · 40 €“ pri platbe v cudzej mene (suma v appke je vždy prepočítaná na Kč)
+export const povodnaSuma = (p) => (jeCudziaMena(p) ? ` · ${kc(p.sumaPovodna, p.mena)}` : '');
 
 export function kcZnamienko(n) {
   const v = Math.round(Number(n) || 0);

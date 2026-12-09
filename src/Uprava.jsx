@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { upravZaznam } from './api';
 import { IconPero } from './icons';
+import { jeCudziaMena, znakMeny } from './format';
 
 const PREDVOLENE_KATEGORIE = ['Jedlo', 'Tankovanie', 'Bývanie', 'Splátka dlhu', 'Predplatné', 'Zábava', 'Ostatné'];
 
@@ -20,7 +21,7 @@ export default function UpravitTlacidlo({ p, data, onUpravene }) {
 
   const otvor = () => {
     setStav(null);
-    setForm({ popis: p.popis || '', suma: String(p.mena === 'EUR' && p.sumaPovodna ? p.sumaPovodna : p.suma ?? ''), datum: p.datum || '',
+    setForm({ popis: p.popis || '', suma: String(jeCudziaMena(p) ? p.sumaPovodna : p.suma ?? ''), datum: p.datum || '',
       kategoria: p.kategoria || '', ucet: p.ucet || '', hotovo: prijem ? !!(p.prijate ?? p.zaplatene) : !!p.zaplatene });
   };
   const zavri = () => { dlg.current?.close(); setForm(null); };
@@ -28,7 +29,7 @@ export default function UpravitTlacidlo({ p, data, onUpravene }) {
 
   async function uloz(e) {
     e.preventDefault();
-    const povodne = { popis: p.popis || '', suma: String(p.mena === 'EUR' && p.sumaPovodna ? p.sumaPovodna : p.suma ?? ''), datum: p.datum || '', kategoria: p.kategoria || '', ucet: p.ucet || '', hotovo: prijem ? !!(p.prijate ?? p.zaplatene) : !!p.zaplatene };
+    const povodne = { popis: p.popis || '', suma: String(jeCudziaMena(p) ? p.sumaPovodna : p.suma ?? ''), datum: p.datum || '', kategoria: p.kategoria || '', ucet: p.ucet || '', hotovo: prijem ? !!(p.prijate ?? p.zaplatene) : !!p.zaplatene };
     const zmeny = {};
     for (const k of Object.keys(form)) if (form[k] !== povodne[k]) zmeny[k] = form[k];
     if (viac) delete zmeny.suma;
@@ -53,7 +54,7 @@ export default function UpravitTlacidlo({ p, data, onUpravene }) {
             <h2>Upraviť {prijem ? 'príjem' : 'výdavok'}</h2>
             <label className="pole">Popis<input value={form.popis} onChange={zmen('popis')} /></label>
             <div className="uprava-2">
-              <label className="pole">Suma{p.mena === 'EUR' ? ' (€)' : ' (Kč)'}
+              <label className="pole">Suma ({znakMeny(p.mena || 'CZK')})
                 <input inputMode="decimal" value={form.suma} onChange={zmen('suma')} disabled={viac} />
               </label>
               <label className="pole">Dátum<input type="date" value={form.datum} onChange={zmen('datum')} /></label>

@@ -100,3 +100,35 @@ Obrazovka **Ciele** v appke ukladá ciele do hárku **Ciele**. Na zapnutie:
 - Ak hárok Ciele chýba, zvyšok appky funguje ďalej, len obrazovka Ciele ukáže tento návod.
 - „Odložiť peniaze“ len zvýši stĺpec **Našetrené**. Presun medzi účtami si zapíš ako doteraz (napr. cez Pridať).
 - Stĺpec **Vzhľad** (tvar pohára, farba, ikona, štítok) zapisuje appka – ručne ho netreba meniť.
+
+## Viac mien (od decembra 2026)
+Účty, výdavky, príjmy aj presuny môžu byť v ľubovoľnej mene (CZK, EUR, USD, GBP, PLN, HUF, CHF…). Appka všetko sčítava v Kč.
+
+* **Účty** – do stĺpca *Mena* napíš kód meny (napr. `USD`). Stĺpec **Kurz do CZK** (F) sa vypĺňa sám cez GOOGLEFINANCE, vzorec v *Aktuálny stav* počíta stav v mene účtu:
+  platby v rovnakej mene ako účet sa berú v pôvodnej sume, ostatné sa prepočítajú cez *Suma v CZK* a kurz účtu. *Majetok spolu* v appke = súčet všetkých účtov v Kč.
+* **Príjmy** – nové stĺpce **Mena | Kurz | Suma v CZK** (G–I). Prázdna *Mena* = CZK (staršie riadky netreba meniť).
+* **Výdavky a presuny** – ako doteraz (*Mena platby / Mena sumy*, *Kurz*, *Suma v CZK*). Kurz sa berie z Frankfurter API (kurzy ECB) v deň zápisu.
+* Botovi/appke stačí napísať menu: „obed 24 €“, „dostal som 300 eur na Investície (EUR)“, „Netflix 15 USD každý mesiac k 5.“.
+
+## Chatbot – Asistent
+Samostatný workflow **`n8n/Cashflow - Chatbot.json`**, ktorý hlavný workflow volá ako **sub-workflow** (uzol *Chatbot* = Execute Workflow).
+Prihlásenie, Telegram a hľadanie používateľa ostávajú v hlavnom workflowe; chatbot dostane už len `sheetId`, meno a otázku, prečíta si hárky
+(Výdavky, Príjmy, Účty, Kategórie, Presuny, Ciele, Dlhy), zhrnie ich pre AI a odpovie. Nič nezapisuje.
+
+```
+Telegram / appka ─► hlavný workflow ─► AI rozpozná príkaz
+                                         ├─ zápis (výdavok, príjem, presun…) ─► ako doteraz
+                                         └─ „otazka“ ─┐
+appka: obrazovka Asistent ─────────────────────────────┴─► Chatbot (sub-workflow) ─► odpoveď
+```
+
+### Nastavenie (raz)
+1. n8n → **Import from File** → `n8n/Cashflow - Chatbot.json` → ulož (netreba ho publikovať, spúšťa ho hlavný workflow).
+   Skontroluj credentials v uzloch *Nacitat …* (Google Sheets) a *Gemini* (Google Gemini).
+2. Naimportuj aktualizovaný `n8n/Cashflow - Appka + Telegram.json` (postup vyššie).
+3. V hlavnom workflowe otvor uzol **Chatbot** → *Workflow* → **From list** → vyber **Cashflow - Chatbot** → **Publish**.
+
+### Ako sa používa
+* **Appka** – ikona bubliny v hornej lište (na PC aj položka *Asistent* v menu). Rozhovor si pamätá posledných 10 správ, *Nový rozhovor* začne odznova.
+* **Telegram** – stačí napísať otázku („koľko som minul na jedlo?“, „zmestím sa do rozpočtu?“). Rozhovor sa začína každý deň nanovo.
+* Model zmeníš v sub-workflowe v uzle **Gemini**, správanie (tón, dĺžku odpovedí) v uzle **Pripravit kontext** (premenná `systemPrompt`).
