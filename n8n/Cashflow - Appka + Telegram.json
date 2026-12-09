@@ -110,11 +110,12 @@
           "id": "OLOzAVV9Dg658qkS",
           "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Parsuje odpoved AI a normalizuje polozky bločku na novy tvar (obchod/datum/mena spolocne + items)\nconst raw = $input.first().json;\n\nlet text;\nif (raw.content && Array.isArray(raw.content.parts)) {\n  text = raw.content.parts.map((p) => p.text || '').join('\\n');\n} else {\n  text =\n    raw.content ??\n    raw.text ??\n    raw.message?.content ??\n    raw.choices?.[0]?.message?.content ??\n    JSON.stringify(raw);\n\n  if (Array.isArray(text)) {\n    text = text.map((p) => (typeof p === 'string' ? p : (p.text || ''))).join('\\n');\n  }\n}\n\nconst match = String(text).match(/\\{[\\s\\S]*\\}/);\nconst jsonString = match ? match[0] : text;\n\nlet parsed;\ntry {\n  parsed = JSON.parse(jsonString);\n} catch (e) {\n  throw new Error('Nepodarilo sa spracovat odpoved AI ako JSON: ' + String(text).slice(0, 500));\n}\n\nconst povoleneKategorie = ($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => k.nazov);\n\nconst obchod = parsed.obchod || 'Neznamy obchod';\nconst datum = parsed.datum || new Date().toISOString().slice(0, 10);\nconst mena = String(parsed.mena || 'CZK').toUpperCase();\n\nconst polozky = Array.isArray(parsed.polozky) ? parsed.polozky : [];\n\nconst items = polozky.map((p) => ({\n  nazov: p.nazov || 'Neznama polozka',\n  suma: typeof p.suma === 'number' ? p.suma : parseFloat(p.suma) || 0,\n  kategoria: povoleneKategorie.includes(p.kategoria) ? p.kategoria : 'Ostatné',\n}));\n\nreturn [{ json: { obchod, datum, mena, items } }];"
+        "jsCode": "// Parsuje odpoved AI a normalizuje polozky bločku na novy tvar (obchod/datum/mena spolocne + items)\nconst raw = $input.first().json;\n\nlet text;\nif (raw.content && Array.isArray(raw.content.parts)) {\n  text = raw.content.parts.map((p) => p.text || '').join('\\n');\n} else {\n  text =\n    raw.content ??\n    raw.text ??\n    raw.message?.content ??\n    raw.choices?.[0]?.message?.content ??\n    JSON.stringify(raw);\n\n  if (Array.isArray(text)) {\n    text = text.map((p) => (typeof p === 'string' ? p : (p.text || ''))).join('\\n');\n  }\n}\n\nconst match = String(text).match(/\\{[\\s\\S]*\\}/);\nconst jsonString = match ? match[0] : text;\n\nlet parsed;\ntry {\n  parsed = JSON.parse(jsonString);\n} catch (e) {\n  parsed = null;\n}\nif (!parsed || !Array.isArray(parsed.polozky) || !parsed.polozky.length) {\n  return [{ json: { chyba: true, mena: 'CZK', items: [] } }];\n}\n\nconst povoleneKategorie = ($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => k.nazov);\n\nconst obchod = parsed.obchod || 'Neznamy obchod';\nconst datum = parsed.datum || new Date().toISOString().slice(0, 10);\nconst mena = String(parsed.mena || 'CZK').toUpperCase();\n\nconst polozky = Array.isArray(parsed.polozky) ? parsed.polozky : [];\n\nconst items = polozky.map((p) => ({\n  nazov: p.nazov || 'Neznama polozka',\n  suma: typeof p.suma === 'number' ? p.suma : parseFloat(p.suma) || 0,\n  kategoria: povoleneKategorie.includes(p.kategoria) ? p.kategoria : 'Ostatné',\n}));\n\nreturn [{ json: { obchod, datum, mena, items } }];"
       },
       "id": "a11764f0-c2bd-488c-98a8-060b0747c0f2",
       "name": "Parsovat JSON",
@@ -201,7 +202,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Precita kurz z odpovede Frankfurter API. Ak zlyhalo/vratilo nieco neocakavane, kurz ostane null -\n// riadok sa aj tak zapise, len Kurz/Suma/Suma v CZK ostanu prazdne (Štefy si ich doplni rucne v sheete).\nconst data = $('Parsovat JSON').item.json; // { obchod, datum, mena, items }\nconst resp = $json; // vystup HTTP Request nodu\n\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\n\nreturn [{ json: { ...data, kurz } }];"
+        "jsCode": "// Precita kurz z odpovede Frankfurter API. Ak zlyhalo/vratilo nieco neocakavane, kurz ostane null -\n// riadok sa aj tak zapise, len Kurz/Suma/Suma v CZK ostanu prazdne (Štefy si ich doplni rucne v sheete).\nconst data = $('Parsovat JSON').first().json; // { obchod, datum, mena, items }\nconst resp = $json; // vystup HTTP Request nodu\n\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\n\nreturn [{ json: { ...data, kurz } }];"
       },
       "id": "f6d05311-0267-4b15-9e61-49b6b327d5a3",
       "name": "Spracovat kurz z API",
@@ -214,7 +215,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Precita sposob platby priamo z popisu (caption) odoslanej fotky - nic sa uz nikde neceka.\nconst trigger = $('Najst pouzivatela').first().json;\nconst captionRaw = (trigger.caption || '').trim();\nconst caption = captionRaw\n  .toLowerCase()\n  .normalize('NFD')\n  .replace(/[̀-ͯ]/g, ''); // bez diakritiky, aby \"účet\"/\"ucet\" fungovalo rovnako\n\nlet ucet = 'Osobný účet'; // predvolena hodnota, ak popis chyba alebo sa neda rozpoznat\nlet ucetPoznamka = '';\nif (caption.includes('cash') || caption.includes('hotovost')) {\n  ucet = 'Cash';\n} else if (caption.includes('ucet')) {\n  ucet = 'Osobný účet';\n} else {\n  ucetPoznamka = ' (predvolený účet - do popisu fotky pridaj \"cash\", ak si platil hotovosťou)';\n}\n\nif (trigger.ucetApp && (trigger.ucty || []).includes(trigger.ucetApp)) {\n  ucet = trigger.ucetApp;\n  ucetPoznamka = '';\n}\n\nconst data = $json; // { obchod, datum, mena, items, kurz }\nconst kurzKnown = data.kurz != null;\nconst mena = data.mena;\n\nconst typLookup = Object.fromEntries(($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction formatDatum(iso) {\n  const parts = String(iso).split('-');\n  if (parts.length !== 3) return iso;\n  const [y, m, d] = parts;\n  return `${d}.${m}.${y}`;\n}\nfunction mesiacFromDatum(iso) {\n  const parts = String(iso).split('-');\n  return parts[1] ? parts[1].padStart(2, '0') : '';\n}\nfunction round2(n) {\n  return Math.round(n * 100) / 100;\n}\n\nconst datumFormatted = formatDatum(data.datum);\nconst mesiac = mesiacFromDatum(data.datum);\n\nconst rows = data.items.map((it) => {\n  const kategoria = typLookup.hasOwnProperty(it.kategoria) ? it.kategoria : 'Ostatné';\n  const zdroj = kategoria === 'Tankovanie' ? 'Tankovanie' : 'Bloček';\n  const sumaCzk = kurzKnown ? round2(it.suma * data.kurz) : '';\n  return {\n    'Dátum': datumFormatted,\n    'Mesiac': mesiac,\n    'Kategória': kategoria,\n    'Popis / položky': data.obchod,\n    'Suma platby': it.suma,\n    'Mena platby': mena,\n    'Kurz': kurzKnown ? data.kurz : '',\n    'Suma': sumaCzk,\n    'Suma v CZK': sumaCzk,\n    'Účet': ucet,\n    'Zdroj': zdroj,\n    'Zaplatené?': true,\n    'Poznámka': it.nazov,\n    'Dlh (ak splátka)': '',\n    'Typ': typLookup[kategoria],\n  };\n});\n\nconst celkovaSuma = data.items.reduce((sum, it) => sum + (it.suma || 0), 0);\nconst chatId = trigger.chatId;\n\nlet text = `✅ Zapísané: ${data.obchod} — ${celkovaSuma} ${mena} (${ucet})${ucetPoznamka}`;\nif (!kurzKnown) {\n  text += `\\n⚠️ Kurz ${mena}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK v sheete zatiaľ ostávajú prázdne, doplň si ich prosím ručne.`;\n}\n\nreturn [{ json: { chatId, text, rows } }];"
+        "jsCode": "// Precita sposob platby priamo z popisu (caption) odoslanej fotky - nic sa uz nikde neceka.\nconst trigger = $('Najst pouzivatela').first().json;\nconst captionRaw = (trigger.caption || '').trim();\nconst caption = captionRaw\n  .toLowerCase()\n  .normalize('NFD')\n  .replace(/[̀-ͯ]/g, ''); // bez diakritiky, aby \"účet\"/\"ucet\" fungovalo rovnako\n\nlet ucet = trigger.predvolenyUcet || 'Osobný účet'; // predvolena hodnota, ak popis chyba alebo sa neda rozpoznat\nlet ucetPoznamka = '';\nif (caption.includes('cash') || caption.includes('hotovost')) {\n  ucet = trigger.hotovostUcet || ucet;\n} else if (caption.includes('ucet')) {\n  ucet = trigger.predvolenyUcet || ucet;\n} else {\n  ucetPoznamka = ' (predvolený účet - do popisu fotky pridaj \"cash\", ak si platil hotovosťou)';\n}\n\nif (trigger.ucetApp && (trigger.ucty || []).includes(trigger.ucetApp)) {\n  ucet = trigger.ucetApp;\n  ucetPoznamka = '';\n}\n\nconst data = $json; // { obchod, datum, mena, items, kurz }\nif (data.chyba || !(data.items || []).length) {\n  return [{ json: { chatId: trigger.chatId, rows: [], status: 422, text: '❌ Z fotky sa nepodarilo prečítať bloček. Skús ju odfotiť ostrejšie a celú, alebo zapíš platbu textom (napr. „Billa 350“).' } }];\n}\nconst kurzKnown = data.kurz != null;\nconst mena = data.mena;\n\nconst typLookup = Object.fromEntries(($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction formatDatum(iso) {\n  const m = String(iso || '').match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);\n  if (!m) { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }\n  return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n}\nfunction mesiacFromDatum(iso) {\n  return String(iso).split('-')[1] || '';\n}\nfunction round2(n) {\n  return Math.round(n * 100) / 100;\n}\n\nconst datumFormatted = formatDatum(data.datum);\nconst mesiac = mesiacFromDatum(datumFormatted);\n\nconst rows = data.items.map((it) => {\n  const kategoria = typLookup.hasOwnProperty(it.kategoria) ? it.kategoria : 'Ostatné';\n  const zdroj = kategoria === 'Tankovanie' ? 'Tankovanie' : 'Bloček';\n  const sumaCzk = kurzKnown ? round2(it.suma * data.kurz) : '';\n  return {\n    'Dátum': datumFormatted,\n    'Mesiac': mesiac,\n    'Kategória': kategoria,\n    'Popis / položky': data.obchod,\n    'Suma platby': it.suma,\n    'Mena platby': mena,\n    'Kurz': kurzKnown ? data.kurz : '',\n    'Suma': sumaCzk,\n    'Suma v CZK': sumaCzk,\n    'Účet': ucet,\n    'Zdroj': zdroj,\n    'Zaplatené?': true,\n    'Poznámka': it.nazov,\n    'Dlh (ak splátka)': '',\n    'Typ': typLookup[kategoria],\n  };\n});\n\nconst celkovaSuma = data.items.reduce((sum, it) => sum + (it.suma || 0), 0);\nconst chatId = trigger.chatId;\n\nlet text = `✅ Zapísané: ${data.obchod} — ${celkovaSuma} ${mena} (${ucet})${ucetPoznamka}`;\nif (!kurzKnown) {\n  text += `\\n⚠️ Kurz ${mena}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK v sheete zatiaľ ostávajú prázdne, doplň si ich prosím ručne.`;\n}\n\nreturn [{ json: { chatId, text, rows } }];"
       },
       "id": "60735845-12e7-4bfb-a66b-47453593730d",
       "name": "Priprav riadky a odpoved",
@@ -260,7 +261,9 @@
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },
-        "options": {}
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
       },
       "id": "4342e074-b85d-4eb4-9284-603d2f20824f",
       "name": "Sheet - Zapis do Vydavky",
@@ -518,7 +521,7 @@
           "conditions": [
             {
               "id": "c1",
-              "leftValue": "={{ $('Parsovat JSON prikazu').item.json.mena }}",
+              "leftValue": "={{ $('Parsovat JSON prikazu').first().json.mena }}",
               "rightValue": "CZK",
               "operator": {
                 "type": "string",
@@ -560,7 +563,7 @@
           "parameters": [
             {
               "name": "base",
-              "value": "={{ $('Parsovat JSON prikazu').item.json.mena }}"
+              "value": "={{ $('Parsovat JSON prikazu').first().json.mena }}"
             },
             {
               "name": "symbols",
@@ -582,7 +585,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $('Presun - je mena CZK?').item.json;\nconst resp = $json;\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\nreturn [{ json: { ...data, kurz } }];"
+        "jsCode": "const data = $('Parsovat JSON prikazu').first().json;\nconst resp = $json;\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\nreturn [{ json: { ...data, kurz } }];"
       },
       "id": "c626d9fb-e59b-4260-b0b4-609d3fbf1011",
       "name": "Presun - spracovat kurz",
@@ -595,7 +598,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').item.json;\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst today = new Date();\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nconst yyyy = today.getFullYear();\nconst datumFormatted = `${dd}.${mm}.${yyyy}`;\n\nconst sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\n\nconst row = {\n  'Dátum': datumFormatted,\n  'Z účtu': data.z_uctu,\n  'Do účtu': data.do_uctu,\n  'Suma': data.suma,\n  'Mena sumy': data.mena,\n  'Kurz': kurzKnown ? kurz : '',\n  'Suma (cez vzorec)': sumaCzk,\n  'Suma Kč': sumaCzk,\n  'Vykonané?': true,\n  'Poznámka': data.poznamka || 'Zapísané cez textový príkaz botovi',\n};\n\nlet text = `✅ Presun zapísaný: ${data.suma} ${data.mena} z \"${data.z_uctu}\" do \"${data.do_uctu}\"`;\nif (!kurzKnown) text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma/Suma Kč ostávajú prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, presunRows: [row] } }];"
+        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json;\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst today = new Date();\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nconst yyyy = today.getFullYear();\nconst datumFormatted = `${yyyy}-${mm}-${dd}`;\n\nconst sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\n\nconst row = {\n  'Dátum': datumFormatted,\n  'Z účtu': data.z_uctu,\n  'Do účtu': data.do_uctu,\n  'Suma': data.suma,\n  'Mena sumy': data.mena,\n  'Kurz': kurzKnown ? kurz : '',\n  'Suma (cez vzorec)': sumaCzk,\n  'Suma Kč': sumaCzk,\n  'Vykonané?': true,\n  'Poznámka': data.poznamka || 'Zapísané cez textový príkaz botovi',\n};\n\nlet text = `✅ Presun zapísaný: ${data.suma} ${data.mena} z \"${data.z_uctu}\" do \"${data.do_uctu}\"`;\nif (!kurzKnown) text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma/Suma Kč ostávajú prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, presunRows: [row] } }];"
       },
       "id": "298eccb5-bfb7-410d-9892-ede78a727454",
       "name": "Priprav riadok presunu",
@@ -641,7 +644,9 @@
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },
-        "options": {}
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
       },
       "id": "15baa874-ae20-4b55-9a58-440bb8c8655a",
       "name": "Sheet - Zapis do Presuny",
@@ -670,7 +675,14 @@
           "mode": "name",
           "value": "Výdavky"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "id": "3adf72ea-753f-4678-af9f-9c8ea6650ac1",
       "name": "Sheet - Precitat Vydavky",
@@ -691,7 +703,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const target = $('Parsovat JSON prikazu').item.json;\nconst items = $input.all();\n// rok riadku z datumu (aby sa v januari neoznacil decembrovy riadok minuleho roka a naopak)\nconst rokRiadku = (d) => { const m = String(d ?? '').match(/(\\d{4})/); return m ? +m[1] : null; };\nconst dnes = new Date();\nconst cielovyRok = (m) => (parseInt(m, 10) - (dnes.getMonth() + 1) > 6 ? dnes.getFullYear() - 1 : dnes.getFullYear());\n\n\nconst todayMonth = String(new Date().getMonth() + 1).padStart(2, '0');\nconst mesiac = target.mesiac || todayMonth;\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\n}\n\nconst keyword = normalize(target.poznamka);\n\nlet match = null;\nfor (const item of items) {\n  const r = item.json;\n  if (r['Kategória'] !== target.kategoria) continue;\n  if (parseInt(r['Mesiac'], 10) !== parseInt(mesiac, 10)) continue;\n  { const ry = rokRiadku(r['Dátum']); if (ry && ry !== cielovyRok(mesiac)) continue; }\n  const zaplatene = r['Zaplatené?'];\n  if (zaplatene === true || zaplatene === 'TRUE' || zaplatene === 'true') continue;\n  if (target.dlh) {\n    const dlhNorm = normalize(target.dlh);\n    const rowDlhNorm = normalize(r['Dlh (ak splátka)']);\n    // substring match obojsmerne (nie presna zhoda) - pouzivatel aj AI casto pouziju\n    // len skratene meno (napr. \"auto\") namiesto presneho nazvu z hárku (\"Pôžička – auto\")\n    if (!rowDlhNorm || !(rowDlhNorm.includes(dlhNorm) || dlhNorm.includes(rowDlhNorm))) continue;\n  }\n  if (keyword) {\n    const popisPoznamka = normalize(r['Popis / položky']) + ' ' + normalize(r['Poznámka']);\n    if (!popisPoznamka.includes(keyword)) continue;\n  }\n  match = r;\n  break;\n}\n\nif (match && match.row_number) {\n  return [{ json: { found: true, rowNumber: match.row_number } }];\n}\nreturn [{ json: { found: false } }];"
+        "jsCode": "const target = $('Parsovat JSON prikazu').first().json;\nconst items = $input.all();\n// rok riadku z datumu (aby sa v januari neoznacil decembrovy riadok minuleho roka a naopak)\nconst rokRiadku = (d) => { if (typeof d === 'number') return new Date(Math.round((d - 25569) * 86400000)).getUTCFullYear(); const m = String(d ?? '').match(/(\\d{4})/); return m ? +m[1] : null; };\nconst dnes = new Date();\nconst cielovyRok = (m) => (parseInt(m, 10) - (dnes.getMonth() + 1) > 6 ? dnes.getFullYear() - 1 : dnes.getFullYear());\n\n\nconst todayMonth = String(new Date().getMonth() + 1).padStart(2, '0');\nconst mesiac = target.mesiac || todayMonth;\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\n}\n\nconst keyword = normalize(target.poznamka);\n\nlet match = null;\nfor (const item of items) {\n  const r = item.json;\n  if (r['Kategória'] !== target.kategoria) continue;\n  if (parseInt(r['Mesiac'], 10) !== parseInt(mesiac, 10)) continue;\n  { const ry = rokRiadku(r['Dátum']); if (ry && ry !== cielovyRok(mesiac)) continue; }\n  const zaplatene = r['Zaplatené?'];\n  if (zaplatene === true || zaplatene === 'TRUE' || zaplatene === 'true') continue;\n  if (target.dlh) {\n    const dlhNorm = normalize(target.dlh);\n    const rowDlhNorm = normalize(r['Dlh (ak splátka)']);\n    // substring match obojsmerne (nie presna zhoda) - pouzivatel aj AI casto pouziju\n    // len skratene meno (napr. \"auto\") namiesto presneho nazvu z hárku (\"Pôžička – auto\")\n    if (!rowDlhNorm || !(rowDlhNorm.includes(dlhNorm) || dlhNorm.includes(rowDlhNorm))) continue;\n  }\n  if (keyword) {\n    const popisPoznamka = normalize(r['Popis / položky']) + ' ' + normalize(r['Poznámka']);\n    if (!popisPoznamka.includes(keyword)) continue;\n  }\n  match = r;\n  break;\n}\n\nif (match && match.row_number) {\n  return [{ json: { found: true, rowNumber: match.row_number } }];\n}\nreturn [{ json: { found: false } }];"
       },
       "id": "00fc0b56-6498-4fa7-ac75-f8ffb793f3b1",
       "name": "Najst riadok na oznacenie",
@@ -737,7 +749,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst rowNumber = $json.rowNumber;\nconst data = $('Parsovat JSON prikazu').item.json;\n\nconst text = `✅ Označené ako zaplatené (riadok ${rowNumber} vo Výdavkoch) — kategória \"${data.kategoria}\"${data.poznamka ? ', ' + data.poznamka : ''}.`;\n\nreturn [{ json: { chatId, text, updateRows: [{ row_number: rowNumber, 'Zaplatené?': true }] } }];"
+        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst rowNumber = $json.rowNumber;\nconst data = $('Parsovat JSON prikazu').first().json;\n\nconst text = `✅ Označené ako zaplatené (riadok ${rowNumber} vo Výdavkoch) — kategória \"${data.kategoria}\"${data.poznamka ? ', ' + data.poznamka : ''}.`;\n\nreturn [{ json: { chatId, text, updateRows: [{ row_number: rowNumber, 'Zaplatené?': true }] } }];"
       },
       "id": "d819f342-995f-4a3a-b45a-bcdf6fc5b853",
       "name": "Priprav update riadku",
@@ -785,7 +797,9 @@
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
         },
-        "options": {}
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
       },
       "id": "59b7fc4e-f3a4-46ca-ac50-29b5b1ef58dd",
       "name": "Sheet - Oznacit ako zaplatene",
@@ -814,7 +828,7 @@
           "conditions": [
             {
               "id": "c1",
-              "leftValue": "={{ $('Parsovat JSON prikazu').item.json.mena }}",
+              "leftValue": "={{ $('Parsovat JSON prikazu').first().json.mena }}",
               "rightValue": "CZK",
               "operator": {
                 "type": "string",
@@ -856,7 +870,7 @@
           "parameters": [
             {
               "name": "base",
-              "value": "={{ $('Parsovat JSON prikazu').item.json.mena }}"
+              "value": "={{ $('Parsovat JSON prikazu').first().json.mena }}"
             },
             {
               "name": "symbols",
@@ -878,7 +892,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $('Prikaz - je mena CZK?').item.json;\nconst resp = $json;\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\nreturn [{ json: { ...data, kurz } }];"
+        "jsCode": "const data = { ...$('Parsovat JSON prikazu').first().json, ...($('Najst riadok na oznacenie').isExecuted ? { found: false } : {}) };\nconst resp = $json;\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\nreturn [{ json: { ...data, kurz } }];"
       },
       "id": "ffbc524a-4c3d-4220-addd-b6f58cabc051",
       "name": "Prikaz - spracovat kurz",
@@ -891,7 +905,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const isFallback = $json.found === false;\nconst trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').item.json;\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nconst typLookup = Object.fromEntries(($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst today = new Date();\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nconst yyyy = today.getFullYear();\nconst datumFormatted = `${dd}.${mm}.${yyyy}`;\nconst mesiac = mm;\n\nconst kategoria = data.kategoria || 'Ostatné';\nconst ucet = data.ucet || 'Osobný účet';\nconst sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\nconst popis = data.popis || (data.dlh ? `Splátka dlhu - ${data.dlh}` : kategoria);\n\nconst row = {\n  'Dátum': datumFormatted,\n  'Mesiac': mesiac,\n  'Kategória': kategoria,\n  'Popis / položky': popis,\n  'Suma platby': data.suma,\n  'Mena platby': data.mena,\n  'Kurz': kurzKnown ? kurz : '',\n  'Suma': sumaCzk,\n  'Suma v CZK': sumaCzk,\n  'Účet': ucet,\n  'Zdroj': 'Príkaz',\n  'Zaplatené?': true,\n  'Poznámka': data.poznamka || '',\n  'Dlh (ak splátka)': data.dlh || '',\n  'Typ': typLookup[kategoria] || 'Variabilné',\n};\n\nlet text = `✅ Zapísané cez príkaz: ${popis} — ${data.suma} ${data.mena} (${ucet})`;\nif (!data.ucet) text += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${ucet}\")`;\nif (isFallback) text += `\\n⚠️ Nenašiel som žiadny naplánovaný výdavok pre \"${data.kategoria}\" v tomto mesiaci, tak som vytvoril nový riadok namiesto označenia existujúceho.`;\nif (!kurzKnown) text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK ostávajú prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, rows: [row] } }];"
+        "jsCode": "const isFallback = $json.found === false;\nconst trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json;\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nconst typLookup = Object.fromEntries(($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst today = new Date();\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nconst yyyy = today.getFullYear();\nconst datumFormatted = `${yyyy}-${mm}-${dd}`;\nconst mesiac = mm;\n\nconst kategoria = data.kategoria || 'Ostatné';\nconst ucet = data.ucet || trigger.predvolenyUcet || 'Osobný účet';\nconst sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\nconst popis = data.popis || (data.dlh ? `Splátka dlhu - ${data.dlh}` : kategoria);\n\nconst row = {\n  'Dátum': datumFormatted,\n  'Mesiac': mesiac,\n  'Kategória': kategoria,\n  'Popis / položky': popis,\n  'Suma platby': data.suma,\n  'Mena platby': data.mena,\n  'Kurz': kurzKnown ? kurz : '',\n  'Suma': sumaCzk,\n  'Suma v CZK': sumaCzk,\n  'Účet': ucet,\n  'Zdroj': 'Príkaz',\n  'Zaplatené?': true,\n  'Poznámka': data.poznamka || '',\n  'Dlh (ak splátka)': data.dlh || '',\n  'Typ': typLookup[kategoria] || 'Variabilné',\n};\n\nlet text = `✅ Zapísané cez príkaz: ${popis} — ${data.suma} ${data.mena} (${ucet})`;\nif (!data.ucet) text += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${ucet}\")`;\nif (isFallback) text += `\\n⚠️ Nenašiel som žiadny naplánovaný výdavok pre \"${data.kategoria}\" v tomto mesiaci, tak som vytvoril nový riadok namiesto označenia existujúceho.`;\nif (!kurzKnown) text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK ostávajú prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, rows: [row] } }];"
       },
       "id": "94ce9120-75a0-44cb-9f3d-2bc49331ce4a",
       "name": "Priprav novy vydavok riadok",
@@ -937,7 +951,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json; // { popis, suma, ucet, poznamka, mesiac, ... }\nconst riadky = $input.all().map((i) => i.json).filter((r) => r && r.row_number);\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\n}\nfunction mesiacZDatumu(d) {\n  if (typeof d === 'number') return new Date(Date.UTC(1899, 11, 30) + d * 86400000).getUTCMonth() + 1;\n  const s = String(d || '');\n  let m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/); if (m) return +m[1];\n  return null;\n}\nconst cislo = (v) => typeof v === 'number' ? v : Number(String(v || '').replace(/[^\\d,.-]/g, '').replace(',', '.'));\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst today = new Date();\nconst mesiac = parseInt(data.mesiac, 10) || today.getMonth() + 1;\nconst popisKey = normalize(data.popis);\nconst vseobecne = ['', 'prijem', 'vyplata', 'mzda', 'plat', 'hlavny prijem', 'vyplatu', 'vyplata z prace'];\nconst suma = typeof data.suma === 'number' ? data.suma : parseFloat(String(data.suma || '').replace(',', '.')) || null;\n\n// 1) skus najst naplanovany (este neprijaty) prijem v tomto mesiaci\nconst kandidati = riadky.filter((r) => !jeAno(r['Prijaté?']) && mesiacZDatumu(r['Dátum']) === mesiac);\nconst text = (r) => normalize(r['Popis / zdroj príjmu']) + ' ' + normalize(r['Poznámka']);\nlet zhoda = null;\nif (popisKey && !vseobecne.includes(popisKey)) {\n  zhoda = kandidati.find((r) => text(r).includes(popisKey) || popisKey.includes(normalize(r['Popis / zdroj príjmu'])));\n}\nif (!zhoda && suma && vseobecne.includes(popisKey)) zhoda = kandidati.find((r) => Math.abs(cislo(r['Suma']) - suma) < 1);\nif (!zhoda && vseobecne.includes(popisKey) && kandidati.length) zhoda = kandidati[0];\n\nif (zhoda) {\n  const upd = { row_number: zhoda.row_number, 'Prijaté?': true };\n  if (suma) upd['Suma'] = suma;\n  const povodna = zhoda['Suma'];\n  let t = `✅ Príjem označený ako prijatý: ${zhoda['Popis / zdroj príjmu']} — ${suma || povodna} Kč (${zhoda['Účet'] || ''})`;\n  if (suma && Math.abs(cislo(povodna) - suma) >= 1) t += `\\n(suma upravená z ${povodna} na ${suma})`;\n  return [{ json: { chatId, text: t, mode: 'update', updateRows: [upd] } }];\n}\n\n// 2) inak zapis novy prijem\nif (!suma) {\n  return [{ json: { chatId, text: '❓ Nenašiel som žiadny plánovaný príjem na tento mesiac, ktorý ešte nie je prijatý. Napíš aj sumu, napr. „dostal som 1500 od Fledy“, a zapíšem ho ako nový.', mode: 'none' } }];\n}\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nlet ucet = data.ucet;\nif (!ucet) ucet = popisKey.includes('fled') ? 'Cash' : 'Osobný účet';\nconst popis = data.popis || 'Príjem';\nconst row = {\n  'Dátum': `${dd}.${mm}.${today.getFullYear()}`,\n  'Popis / zdroj príjmu': popis,\n  'Suma': suma,\n  'Účet': ucet,\n  'Prijaté?': true,\n  'Poznámka': data.poznamka || '',\n};\nlet t = `✅ Príjem zapísaný: ${popis} — ${suma} Kč (${ucet})`;\nif (!data.ucet) t += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${ucet}\")`;\nreturn [{ json: { chatId, text: t, mode: 'append', prijemRows: [row] } }];\n"
+        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json; // { popis, suma, ucet, poznamka, mesiac, ... }\nconst riadky = $input.all().map((i) => i.json).filter((r) => r && r.row_number);\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\n}\nfunction mesiacZDatumu(d) {\n  if (typeof d === 'number') return new Date(Date.UTC(1899, 11, 30) + d * 86400000).getUTCMonth() + 1;\n  const s = String(d || '');\n  let m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/); if (m) return +m[1];\n  return null;\n}\nconst cislo = (v) => typeof v === 'number' ? v : Number(String(v || '').replace(/[^\\d,.-]/g, '').replace(',', '.'));\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst today = new Date();\nconst mesiac = parseInt(data.mesiac, 10) || today.getMonth() + 1;\nconst popisKey = normalize(data.popis);\nconst vseobecne = ['', 'prijem', 'vyplata', 'mzda', 'plat', 'hlavny prijem', 'vyplatu', 'vyplata z prace'];\nconst suma = typeof data.suma === 'number' ? data.suma : parseFloat(String(data.suma || '').replace(',', '.')) || null;\n\n// 1) skus najst naplanovany (este neprijaty) prijem v tomto mesiaci\nconst kandidati = riadky.filter((r) => !jeAno(r['Prijaté?']) && mesiacZDatumu(r['Dátum']) === mesiac);\nconst text = (r) => normalize(r['Popis / zdroj príjmu']) + ' ' + normalize(r['Poznámka']);\nlet zhoda = null;\nif (popisKey && !vseobecne.includes(popisKey)) {\n  zhoda = kandidati.find((r) => text(r).includes(popisKey) || popisKey.includes(normalize(r['Popis / zdroj príjmu'])));\n}\nif (!zhoda && suma && vseobecne.includes(popisKey)) zhoda = kandidati.find((r) => Math.abs(cislo(r['Suma']) - suma) < 1);\nif (!zhoda && vseobecne.includes(popisKey) && kandidati.length) zhoda = kandidati[0];\n\nif (zhoda) {\n  const upd = { row_number: zhoda.row_number, 'Prijaté?': true };\n  if (suma) upd['Suma'] = suma;\n  const povodna = zhoda['Suma'];\n  let t = `✅ Príjem označený ako prijatý: ${zhoda['Popis / zdroj príjmu']} — ${suma || povodna} Kč (${zhoda['Účet'] || ''})`;\n  if (suma && Math.abs(cislo(povodna) - suma) >= 1) t += `\\n(suma upravená z ${povodna} na ${suma})`;\n  return [{ json: { chatId, text: t, mode: 'update', updateRows: [upd] } }];\n}\n\n// 2) inak zapis novy prijem\nif (!suma) {\n  return [{ json: { chatId, text: '❓ Nenašiel som žiadny plánovaný príjem na tento mesiac, ktorý ešte nie je prijatý. Napíš aj sumu, napr. „dostal som 1500 od Fledy“, a zapíšem ho ako nový.', mode: 'none' } }];\n}\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nlet ucet = data.ucet;\nif (!ucet) ucet = (popisKey.includes('fled') && trigger.hotovostUcet) || trigger.predvolenyUcet || 'Osobný účet';\nconst popis = data.popis || 'Príjem';\nconst row = {\n  'Dátum': `${today.getFullYear()}-${mm}-${dd}`,\n  'Popis / zdroj príjmu': popis,\n  'Suma': suma,\n  'Účet': ucet,\n  'Prijaté?': true,\n  'Poznámka': data.poznamka || '',\n};\nlet t = `✅ Príjem zapísaný: ${popis} — ${suma} Kč (${ucet})`;\nif (!data.ucet) t += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${ucet}\")`;\nreturn [{ json: { chatId, text: t, mode: 'append', prijemRows: [row] } }];\n"
       },
       "id": "2ab75292-ec9b-4856-b753-6c16f3ef31a6",
       "name": "Priprav novy prijem riadok",
@@ -993,7 +1007,7 @@
           "conditions": [
             {
               "id": "c1",
-              "leftValue": "={{ $('Parsovat JSON prikazu').item.json.mena }}",
+              "leftValue": "={{ $('Parsovat JSON prikazu').first().json.mena }}",
               "rightValue": "CZK",
               "operator": {
                 "type": "string",
@@ -1035,7 +1049,7 @@
           "parameters": [
             {
               "name": "base",
-              "value": "={{ $('Parsovat JSON prikazu').item.json.mena }}"
+              "value": "={{ $('Parsovat JSON prikazu').first().json.mena }}"
             },
             {
               "name": "symbols",
@@ -1057,7 +1071,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $('Planovanie - je mena CZK?').item.json;\nconst resp = $json;\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\nreturn [{ json: { ...data, kurz } }];"
+        "jsCode": "const data = $('Parsovat JSON prikazu').first().json;\nconst resp = $json;\nconst kurz = resp && resp.rates && typeof resp.rates.CZK === 'number' ? resp.rates.CZK : null;\nreturn [{ json: { ...data, kurz } }];"
       },
       "id": "b61fe34a-d56b-4e25-b1aa-da5a8a17f26a",
       "name": "Planovanie - spracovat kurz",
@@ -1070,7 +1084,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').item.json; // { kategoria, popis, suma, mena, ucet, dlh, den, poznamka }\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nconst typLookup = Object.fromEntries(($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\nfunction daysInMonth(y, mZeroBased) { return new Date(y, mZeroBased + 1, 0).getDate(); }\n\nconst today = new Date();\nconst rok = today.getFullYear();\nconst dnesnyMesiacIdx = today.getMonth(); // 0-based\nconst dnesnyDen = today.getDate();\n\nconst den = Math.max(1, Math.min(31, data.den || 1));\nlet startMesiacIdx = dnesnyMesiacIdx;\nif (den < dnesnyDen) startMesiacIdx = dnesnyMesiacIdx + 1; // tento mesiac uz den presiel, zacni od buduceho\n\nconst kategoria = data.kategoria || 'Ostatné';\nconst ucet = data.ucet || 'Osobný účet';\nconst popis = data.popis || kategoria;\n\nconst rows = [];\nfor (let m = startMesiacIdx; m <= 11; m++) {\n  const denPreMesiac = Math.min(den, daysInMonth(rok, m));\n  const mesiacStr = String(m + 1).padStart(2, '0');\n  const datumFormatted = `${String(denPreMesiac).padStart(2, '0')}.${mesiacStr}.${rok}`;\n  const sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\n  rows.push({\n    'Dátum': datumFormatted,\n    'Mesiac': mesiacStr,\n    'Kategória': kategoria,\n    'Popis / položky': popis,\n    'Suma platby': data.suma,\n    'Mena platby': data.mena,\n    'Kurz': kurzKnown ? kurz : '',\n    'Suma': sumaCzk,\n    'Suma v CZK': sumaCzk,\n    'Účet': ucet,\n    'Zdroj': 'Príkaz',\n    'Zaplatené?': false,\n    'Poznámka': (data.poznamka ? data.poznamka + ' ' : '') + '(naplánované botom do konca roka)',\n    'Dlh (ak splátka)': data.dlh || '',\n    'Typ': typLookup[kategoria] || 'Variabilné',\n  });\n}\n\nlet text;\nif (rows.length === 0) {\n  text = `⚠️ Pre \"${popis}\" (deň ${den}.) už tento rok neostáva žiadny budúci mesiac na naplánovanie.`;\n} else {\n  text = `✅ Naplánoval som ${rows.length} riadkov pre \"${popis}\" — ${data.suma} ${data.mena}, vždy k ${den}. v mesiaci, až do decembra ${rok} (Zaplatené=FALSE).`;\n  if (!kurzKnown) {\n    text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK ostávajú pri všetkých riadkoch prázdne, doplň si ich prosím ručne.`;\n  } else if (data.mena !== 'CZK') {\n    text += `\\n⚠️ Kurz je len dnešný odhad - skutočná suma v budúcich mesiacoch sa môže mierne líšiť, over si ju bližšie k platbe.`;\n  }\n}\n\nreturn [{ json: { chatId, text, rows } }];"
+        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json; // { kategoria, popis, suma, mena, ucet, dlh, den, poznamka }\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nconst typLookup = Object.fromEntries(($('Pouzivatel + kategorie').first().json.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\nfunction daysInMonth(y, mZeroBased) { return new Date(y, mZeroBased + 1, 0).getDate(); }\n\nconst today = new Date();\nconst rok = today.getFullYear();\nconst dnesnyMesiacIdx = today.getMonth(); // 0-based\nconst dnesnyDen = today.getDate();\n\nconst den = Math.max(1, Math.min(31, data.den || 1));\nlet startMesiacIdx = dnesnyMesiacIdx;\nif (den < dnesnyDen) startMesiacIdx = dnesnyMesiacIdx + 1; // tento mesiac uz den presiel, zacni od buduceho\n\nconst kategoria = data.kategoria || 'Ostatné';\nconst ucet = data.ucet || trigger.predvolenyUcet || 'Osobný účet';\nconst popis = data.popis || kategoria;\n\nconst rows = [];\nfor (let k = startMesiacIdx; k < dnesnyMesiacIdx + 12; k++) {\n  const r = rok + Math.floor(k / 12), m = k % 12;\n  const denPreMesiac = Math.min(den, daysInMonth(r, m));\n  const mesiacStr = String(m + 1).padStart(2, '0');\n  const datumFormatted = `${r}-${mesiacStr}-${String(denPreMesiac).padStart(2, '0')}`;\n  const sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\n  rows.push({\n    'Dátum': datumFormatted,\n    'Mesiac': mesiacStr,\n    'Kategória': kategoria,\n    'Popis / položky': popis,\n    'Suma platby': data.suma,\n    'Mena platby': data.mena,\n    'Kurz': kurzKnown ? kurz : '',\n    'Suma': sumaCzk,\n    'Suma v CZK': sumaCzk,\n    'Účet': ucet,\n    'Zdroj': 'Príkaz',\n    'Zaplatené?': false,\n    'Poznámka': (data.poznamka ? data.poznamka + ' ' : '') + '(naplánované botom)',\n    'Dlh (ak splátka)': data.dlh || '',\n    'Typ': typLookup[kategoria] || 'Variabilné',\n  });\n}\n\nlet text;\nif (rows.length === 0) {\n  text = `⚠️ Pre \"${popis}\" (deň ${den}.) už tento rok neostáva žiadny budúci mesiac na naplánovanie.`;\n} else {\n  text = `✅ Naplánoval som ${rows.length} riadkov pre \"${popis}\" — ${data.suma} ${data.mena}, vždy k ${den}. v mesiaci, na najbližších ${rows.length} mesiacov (do ${rows[rows.length - 1]['Dátum'].split('-').slice(0, 2).reverse().join('/')}).`;\n  if (!kurzKnown) {\n    text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK ostávajú pri všetkých riadkoch prázdne, doplň si ich prosím ručne.`;\n  } else if (data.mena !== 'CZK') {\n    text += `\\n⚠️ Kurz je len dnešný odhad - skutočná suma v budúcich mesiacoch sa môže mierne líšiť, over si ju bližšie k platbe.`;\n  }\n}\n\nreturn [{ json: { chatId, text, rows } }];"
       },
       "id": "af9aada6-3953-4d39-9c8b-82089f71d572",
       "name": "Priprav planovane riadky",
@@ -1126,7 +1140,14 @@
           "mode": "name",
           "value": "Výdavky"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "id": "46aa6468-3561-4e72-ad7b-b799edea9248",
       "name": "Sheet - Precitat pre zoznam",
@@ -1147,7 +1168,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst target = $('Parsovat JSON prikazu').item.json;\nconst items = $input.all();\n// rok riadku z datumu (aby sa v januari neoznacil decembrovy riadok minuleho roka a naopak)\nconst rokRiadku = (d) => { const m = String(d ?? '').match(/(\\d{4})/); return m ? +m[1] : null; };\nconst dnes = new Date();\nconst cielovyRok = (m) => (parseInt(m, 10) - (dnes.getMonth() + 1) > 6 ? dnes.getFullYear() - 1 : dnes.getFullYear());\n\n\nconst todayMonth = String(new Date().getMonth() + 1).padStart(2, '0');\nconst mesiac = target.mesiac || todayMonth;\nconst mesiacNum = parseInt(mesiac, 10);\n\nconst nazvyMesiacov = ['', 'január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];\nconst mesiacNazov = nazvyMesiacov[mesiacNum] || mesiac;\n\nconst rows = items\n  .map((item) => item.json)\n  .filter((r) => {\n    if (parseInt(r['Mesiac'], 10) !== mesiacNum) return false;\n    { const ry = rokRiadku(r['Dátum']); if (ry && ry !== cielovyRok(mesiacNum)) return false; }\n    const zaplatene = r['Zaplatené?'];\n    if (zaplatene === true || zaplatene === 'TRUE' || zaplatene === 'true') return false;\n    if (!r['Popis / položky'] && !r['Kategória']) return false;\n    return true;\n  })\n  .sort((a, b) => String(a['Dátum'] || '').localeCompare(String(b['Dátum'] || '')));\n\nlet text;\nif (rows.length === 0) {\n  text = `🎉 Za ${mesiacNazov} nemáš žiadne neplatené očakávané výdavky.`;\n} else {\n  const lines = rows.map((r) => {\n    const suma = r['Suma platby'] ? `${r['Suma platby']} ${r['Mena platby'] || 'CZK'}` : '?';\n    const dlh = r['Dlh (ak splátka)'] ? ` [dlh: ${r['Dlh (ak splátka)']}]` : '';\n    return `• ${r['Popis / položky'] || r['Kategória']} — ${suma} (${r['Kategória']})${dlh}`;\n  });\n  const priklad = rows[0]['Popis / položky'] || rows[0]['Kategória'];\n  text = `📋 Očakávané výdavky za ${mesiacNazov}:\\n${lines.join('\\n')}\\n\\nAk niektorý z nich chceš označiť ako zaplatený, napíš mi presne jeho popis (napr. \"${priklad} zaplatené\").`;\n}\n\nreturn [{ json: { chatId, text } }];\n"
+        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst target = $('Parsovat JSON prikazu').first().json;\nconst items = $input.all();\n// rok riadku z datumu (aby sa v januari neoznacil decembrovy riadok minuleho roka a naopak)\nconst rokRiadku = (d) => { if (typeof d === 'number') return new Date(Math.round((d - 25569) * 86400000)).getUTCFullYear(); const m = String(d ?? '').match(/(\\d{4})/); return m ? +m[1] : null; };\nconst dnes = new Date();\nconst cielovyRok = (m) => (parseInt(m, 10) - (dnes.getMonth() + 1) > 6 ? dnes.getFullYear() - 1 : dnes.getFullYear());\n\n\nconst todayMonth = String(new Date().getMonth() + 1).padStart(2, '0');\nconst mesiac = target.mesiac || todayMonth;\nconst mesiacNum = parseInt(mesiac, 10);\n\nconst nazvyMesiacov = ['', 'január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];\nconst mesiacNazov = nazvyMesiacov[mesiacNum] || mesiac;\n\nconst rows = items\n  .map((item) => item.json)\n  .filter((r) => {\n    if (parseInt(r['Mesiac'], 10) !== mesiacNum) return false;\n    { const ry = rokRiadku(r['Dátum']); if (ry && ry !== cielovyRok(mesiacNum)) return false; }\n    const zaplatene = r['Zaplatené?'];\n    if (zaplatene === true || zaplatene === 'TRUE' || zaplatene === 'true') return false;\n    if (!r['Popis / položky'] && !r['Kategória']) return false;\n    return true;\n  })\n  .sort((a, b) => String(a['Dátum'] || '').localeCompare(String(b['Dátum'] || '')));\n\nlet text;\nif (rows.length === 0) {\n  text = `🎉 Za ${mesiacNazov} nemáš žiadne neplatené očakávané výdavky.`;\n} else {\n  const lines = rows.map((r) => {\n    const suma = r['Suma platby'] ? `${r['Suma platby']} ${r['Mena platby'] || 'CZK'}` : '?';\n    const dlh = r['Dlh (ak splátka)'] ? ` [dlh: ${r['Dlh (ak splátka)']}]` : '';\n    return `• ${r['Popis / položky'] || r['Kategória']} — ${suma} (${r['Kategória']})${dlh}`;\n  });\n  const priklad = rows[0]['Popis / položky'] || rows[0]['Kategória'];\n  text = `📋 Očakávané výdavky za ${mesiacNazov}:\\n${lines.join('\\n')}\\n\\nAk niektorý z nich chceš označiť ako zaplatený, napíš mi presne jeho popis (napr. \"${priklad} zaplatené\").`;\n}\n\nreturn [{ json: { chatId, text } }];\n"
       },
       "id": "1a3e87f0-f8df-40a8-b293-d19bf3f9eae9",
       "name": "Priprav zoznam ocakavanych",
@@ -1227,7 +1248,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Overi Google prihlasenie z appky a zjednoti vstup do rovnakeho tvaru ako z Telegramu.\n// >>> SEM VLOZ svoj Google OAuth Client ID (z Google Cloud Console) <<<\nconst GOOGLE_CLIENT_ID = '940564974517-7mbknn0gd71v38botqgibqop278lt8th.apps.googleusercontent.com';\n\nconst jePrehlad = $('Webhook - App prehlad').isExecuted;\nconst wh = jePrehlad ? $('Webhook - App prehlad').first().json : $('Webhook - App zaznam').first().json;\nconst body = wh.body || {};\nconst t = $json || {};\n\n// akcie nad riadkami harku (zmazat / upravit / rozpocet) + rozsahy, ktore treba pred tym nacitat\nconst AKCIE = ['zmazat', 'upravit', 'rozpocet', 'kategoria'];\nfunction riadkyAkcia(b) {\n  const harok = b.akcia === 'rozpocet' ? 'kategorie' : b.akcia === 'kategoria' ? 'vydavky' : (b.harok === 'prijmy' ? 'prijmy' : 'vydavky');\n  const nazov = harok === 'prijmy' ? 'Príjmy' : harok === 'kategorie' ? 'Kategórie' : 'Výdavky';\n  const riadky = (Array.isArray(b.riadky) ? b.riadky : []).map(Number).filter((n) => Number.isInteger(n) && n > 1).slice(0, 200);\n  const ranges = [`'${nazov}'!A1:P1`, ...riadky.map((r) => `'${nazov}'!A${r}:P${r}`), `'Kategórie'!A1:C60`];\n  return { typ: b.akcia, harok, riadky, popis: String(b.popis || ''), zmeny: b.zmeny || null,\n    kategoria: b.kategoria ? String(b.kategoria) : null, suma: b.suma ?? null,\n    op: b.op ? String(b.op) : null, novy: b.novy ? String(b.novy).trim().slice(0, 40) : null, typKat: b.typKat ? String(b.typKat) : null, ranges: [...new Set(ranges)] };\n}\n\nconst prihlasenyOk =\n  t.aud === GOOGLE_CLIENT_ID &&\n  (t.email_verified === true || t.email_verified === 'true') &&\n  Number(t.exp) * 1000 > Date.now();\n\nreturn [{\n  json: {\n    zdroj: 'app',\n    akcia: jePrehlad ? 'prehlad' : (AKCIE.includes(body.akcia) ? 'riadky' : 'zaznam'),\n    riadkyAkcia: AKCIE.includes(body.akcia) ? riadkyAkcia(body) : null,\n    prihlasenyOk,\n    email: prihlasenyOk ? String(t.email).toLowerCase() : null,\n    chatId: null,\n    text: String(body.text || '').trim(),\n    caption: String(body.caption || '').trim(),\n    ucetApp: body.ucet || null,\n    jeFoto: !!body.image,\n    fileId: null,\n  },\n}];"
+        "jsCode": "// Overi Google prihlasenie z appky a zjednoti vstup do rovnakeho tvaru ako z Telegramu.\n// >>> SEM VLOZ svoj Google OAuth Client ID (z Google Cloud Console) <<<\nconst GOOGLE_CLIENT_ID = '940564974517-7mbknn0gd71v38botqgibqop278lt8th.apps.googleusercontent.com';\n\nconst jePrehlad = $('Webhook - App prehlad').isExecuted;\nconst wh = jePrehlad ? $('Webhook - App prehlad').first().json : $('Webhook - App zaznam').first().json;\nconst body = wh.body || {};\nconst t = $json || {};\n\n// akcie nad riadkami harku (zmazat / upravit / rozpocet) + rozsahy, ktore treba pred tym nacitat\nconst AKCIE = ['zmazat', 'upravit', 'rozpocet', 'kategoria'];\nfunction riadkyAkcia(b) {\n  const harok = b.akcia === 'rozpocet' ? 'kategorie' : b.akcia === 'kategoria' ? 'vydavky' : (b.harok === 'prijmy' ? 'prijmy' : 'vydavky');\n  const nazov = harok === 'prijmy' ? 'Príjmy' : harok === 'kategorie' ? 'Kategórie' : 'Výdavky';\n  const riadky = (Array.isArray(b.riadky) ? b.riadky : []).map(Number).filter((n) => Number.isInteger(n) && n > 1).slice(0, 200);\n  const ranges = [`'${nazov}'!A1:P1`, ...riadky.map((r) => `'${nazov}'!A${r}:P${r}`), `'Kategórie'!A1:C60`];\n  return { typ: b.akcia, harok, riadky, popis: String(b.popis || ''), zmeny: b.zmeny || null,\n    kategoria: b.kategoria ? String(b.kategoria) : null, suma: b.suma ?? null,\n    op: b.op ? String(b.op) : null, novy: b.novy ? String(b.novy).trim().slice(0, 40) : null, typKat: b.typKat ? String(b.typKat) : null, kontrolaKat: b.kontrolaKat ? String(b.kontrolaKat) : null, ranges: [...new Set(ranges)] };\n}\n\nconst prihlasenyOk =\n  t.aud === GOOGLE_CLIENT_ID &&\n  (t.email_verified === true || t.email_verified === 'true') &&\n  Number(t.exp) * 1000 > Date.now();\n\nreturn [{\n  json: {\n    zdroj: 'app',\n    akcia: jePrehlad ? 'prehlad' : (AKCIE.includes(body.akcia) ? 'riadky' : 'zaznam'),\n    riadkyAkcia: AKCIE.includes(body.akcia) ? riadkyAkcia(body) : null,\n    prihlasenyOk,\n    email: prihlasenyOk ? String(t.email).toLowerCase() : null,\n    chatId: null,\n    text: String(body.text || '').trim(),\n    caption: String(body.caption || '').trim(),\n    ucetApp: body.ucet || null,\n    jeFoto: !!body.image,\n    fileId: null,\n  },\n}];"
       },
       "id": "1c134b24-0734-4e72-bb52-96c1ddaf2dfd",
       "name": "Normalizovat vstup (App)",
@@ -1253,7 +1274,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Najde v tabulke \"Cashflow – Pouzivatelia\" kto pise (appka = podla Google e-mailu, Telegram = podla chat ID)\n// a k nemu ID jeho vlastneho cashflow hárku.\nconst zApp = $('Normalizovat vstup (App)').isExecuted;\nconst vstup = zApp ? $('Normalizovat vstup (App)').first().json : $('Normalizovat vstup (Telegram)').first().json;\nconst rows = $input.all().map((i) => i.json);\nconst aktivny = (r) => !(r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE');\n\nlet u = null;\nif (vstup.prihlasenyOk) {\n  if (vstup.zdroj === 'app') {\n    u = rows.find((r) => String(r.email || '').trim().toLowerCase() === vstup.email && aktivny(r));\n  } else {\n    u = rows.find((r) => String(r.telegram_chat_id || '').trim() !== '' &&\n      String(r.telegram_chat_id).trim() === String(vstup.chatId) && aktivny(r));\n  }\n}\n\nconst predvoleneUcty = ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst ucty = u && u.ucty ? String(u.ucty).split(';').map((s) => s.trim()).filter(Boolean) : predvoleneUcty;\n\nreturn [{\n  json: {\n    ...vstup,\n    najdeny: !!(u && u.sheet_id),\n    meno: u ? u.meno : null,\n    sheetId: u ? String(u.sheet_id).trim() : null,\n    ucty,\n  },\n}];"
+        "jsCode": "// Najde v tabulke \"Cashflow – Pouzivatelia\" kto pise (appka = podla Google e-mailu, Telegram = podla chat ID)\n// a k nemu ID jeho vlastneho cashflow hárku.\nconst zApp = $('Normalizovat vstup (App)').isExecuted;\nconst vstup = zApp ? $('Normalizovat vstup (App)').first().json : $('Normalizovat vstup (Telegram)').first().json;\nconst rows = $input.all().map((i) => i.json);\nconst aktivny = (r) => !(r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE');\n\nlet u = null;\nif (vstup.prihlasenyOk) {\n  if (vstup.zdroj === 'app') {\n    u = rows.find((r) => String(r.email || '').trim().toLowerCase() === vstup.email && aktivny(r));\n  } else {\n    u = rows.find((r) => String(r.telegram_chat_id || '').trim() !== '' &&\n      String(r.telegram_chat_id).trim() === String(vstup.chatId) && aktivny(r));\n  }\n}\n\nconst predvoleneUcty = ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst ucty = u && u.ucty ? String(u.ucty).split(';').map((s) => s.trim()).filter(Boolean) : predvoleneUcty;\n\nconst norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\nconst predvolenyUcet = ucty.find((x) => norm(x) === 'osobny ucet') || ucty.find((x) => !/cash|hotov|invest|spori/.test(norm(x))) || ucty[0] || 'Osobný účet';\nconst hotovostUcet = ucty.find((x) => /cash|hotov/.test(norm(x))) || null;\n\nreturn [{\n  json: {\n    ...vstup,\n    predvolenyUcet,\n    hotovostUcet,\n    najdeny: !!(u && u.sheet_id),\n    meno: u ? u.meno : null,\n    sheetId: u ? String(u.sheet_id).trim() : null,\n    ucty,\n  },\n}];"
       },
       "id": "8df57d61-806e-4c7b-83d7-ec485d48fdb4",
       "name": "Najst pouzivatela",
@@ -1502,7 +1523,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Akcie appky nad riadkami harku (zmazat / upravit / rozpocet).\n// Overi, ze riadky su stale tie iste (popis sedi), a pripravi polozky pre Google Sheets uzly:\n//  - zmazat: { row_number } zoradene od najvyssieho (aby sa mazanim neposuvali dalsie)\n//  - upravit / rozpocet: { row_number, <stlpec>: <nova hodnota>, ... }\nconst a = $('Najst pouzivatela').first().json.riadkyAkcia || {};\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\nconst chyba = (text) => [{ json: { chyba: true, text, status: 409 } }];\nconst riadkyHarku = $('Akcia - nacitat harok').all().map((i) => i.json).filter((r) => r && r.row_number);\nconst kategorie = $('Akcia - nacitat kategorie').all().map((i) => i.json).filter((r) => r && r.row_number);\nconst podlaCisla = Object.fromEntries(riadkyHarku.map((r) => [Number(r.row_number), r]));\n\n// --- správa kategórií (pridať / premenovať / zmeniť typ / zmazať) -> položky pre hárok Kategórie ---\nif (a.typ === 'kategoria') {\n  const TYPY = ['Fixné', 'Variabilné'];\n  const novy = String(a.novy || '').trim();\n  const typ = TYPY.includes(a.typKat) ? a.typKat : null;\n  const existuje = (nazov) => kategorie.find((k) => norm(k['Kategória']) === norm(nazov));\n  if (a.op === 'pridat') {\n    if (!novy) return chyba('Zadaj názov kategórie.');\n    if (existuje(novy)) return chyba(`Kategória „${novy}“ už existuje.`);\n    return [{ json: { 'Kategória': novy, 'Typ': typ || 'Variabilné', 'Mesačný rozpočet': '' } }];\n  }\n  const r = existuje(a.kategoria);\n  if (!r) return chyba(`Kategóriu „${a.kategoria}“ som v hárku Kategórie nenašiel. Obnov appku.`);\n  if (a.op === 'zmazat') return [{ json: { row_number: r.row_number } }];\n  if (a.op === 'upravit') {\n    const o = { row_number: r.row_number };\n    if (novy && novy !== r['Kategória']) {\n      const iny = existuje(novy);\n      if (iny && iny.row_number !== r.row_number) return chyba(`Kategória „${novy}“ už existuje.`);\n      o['Kategória'] = novy;\n    }\n    if (typ && typ !== r['Typ']) o['Typ'] = typ;\n    if (Object.keys(o).length === 1) return chyba('Nič sa nezmenilo.');\n    return [{ json: o }];\n  }\n  return chyba('Neznáma akcia s kategóriou.');\n}\n\n// --- rozpočet kategórie ---\nif (a.typ === 'rozpocet') {\n  const r = kategorie.find((k) => norm(k['Kategória']) === norm(a.kategoria));\n  if (!r) return chyba(`Kategóriu „${a.kategoria}“ som v hárku Kategórie nenašiel.`);\n  const suma = a.suma === '' || a.suma == null ? '' : Number(a.suma);\n  if (suma !== '' && !(suma >= 0)) return chyba('Rozpočet musí byť kladné číslo.');\n  return [{ json: { row_number: r.row_number, 'Mesačný rozpočet': suma } }];\n}\n\nconst riadky = [...new Set((a.riadky || []).map(Number).filter((n) => Number.isInteger(n) && n > 1))].sort((x, y) => y - x);\nif (!riadky.length) return chyba('Nevybral si žiadny záznam.');\nconst ocakavany = norm(a.popis);\nfor (const n of riadky) {\n  const r = podlaCisla[n];\n  if (!r) return chyba(`Riadok ${n} je už prázdny – obnov appku a skús znova.`);\n  const bunky = Object.entries(r).filter(([k]) => k !== 'row_number').map(([, v]) => norm(v));\n  if (ocakavany && !bunky.some((b) => b === ocakavany || b.includes(ocakavany))) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${n} už nie je „${a.popis}“). Obnov appku a skús znova.`);\n  }\n}\n\nif (a.typ === 'zmazat') return riadky.map((n) => ({ json: { row_number: n } }));\n\nif (a.typ === 'upravit') {\n  const z = a.zmeny || {};\n  const prijem = a.harok === 'prijmy';\n  const m = String(z.datum || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  const cislo = (v) => Number(String(v ?? '').replace(/\\s/g, '').replace(',', '.'));\n  const typKat = (k) => kategorie.find((r) => norm(r['Kategória']) === norm(k))?.['Typ'] || null;\n  const out = [];\n  for (const n of riadky) {\n    const r = podlaCisla[n];\n    const o = { row_number: n };\n    if (m) { o['Dátum'] = `${+m[3]}.${+m[2]}.${m[1]}`; if (!prijem) o['Mesiac'] = +m[2]; }\n    if (z.popis != null && String(z.popis).trim()) o[prijem ? 'Popis / zdroj príjmu' : 'Popis / položky'] = String(z.popis).trim();\n    if (z.ucet) o['Účet'] = z.ucet;\n    if (typeof z.hotovo === 'boolean') o[prijem ? 'Prijaté?' : 'Zaplatené?'] = z.hotovo;\n    if (!prijem && z.kategoria) { o['Kategória'] = z.kategoria; const t = typKat(z.kategoria); if (t) o['Typ'] = t; }\n    if (z.suma != null && z.suma !== '' && riadky.length === 1) {\n      const s = cislo(z.suma);\n      if (!(s >= 0)) return chyba('Suma musí byť číslo.');\n      if (prijem) o['Suma'] = s;\n      else {\n        const mena = String(r['Mena platby'] || 'CZK').toUpperCase();\n        const kurz = mena === 'CZK' ? 1 : cislo(r['Kurz']) || null;\n        o['Suma platby'] = s;\n        if (kurz) { const czk = Math.round(s * kurz * 100) / 100; o['Suma'] = czk; o['Suma v CZK'] = czk; }\n      }\n    }\n    if (Object.keys(o).length > 1) out.push({ json: o });\n  }\n  if (!out.length) return chyba('Nič sa nezmenilo.');\n  return out;\n}\nreturn chyba('Neznáma akcia.');\n"
+        "jsCode": "// Akcie appky nad riadkami harku (zmazat / upravit / rozpocet).\n// Overi, ze riadky su stale tie iste (popis sedi), a pripravi polozky pre Google Sheets uzly:\n//  - zmazat: { row_number } zoradene od najvyssieho (aby sa mazanim neposuvali dalsie)\n//  - upravit / rozpocet: { row_number, <stlpec>: <nova hodnota>, ... }\nconst a = $('Najst pouzivatela').first().json.riadkyAkcia || {};\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\nconst chyba = (text) => [{ json: { chyba: true, text, status: 409 } }];\nconst riadkyHarku = $('Akcia - nacitat harok').all().map((i) => i.json).filter((r) => r && r.row_number);\nconst kategorie = $('Akcia - nacitat kategorie').all().map((i) => i.json).filter((r) => r && r.row_number);\nconst podlaCisla = Object.fromEntries(riadkyHarku.map((r) => [Number(r.row_number), r]));\n\n// --- správa kategórií (pridať / premenovať / zmeniť typ / zmazať) -> položky pre hárok Kategórie ---\nif (a.typ === 'kategoria') {\n  const TYPY = ['Fixné', 'Variabilné'];\n  const novy = String(a.novy || '').trim();\n  const typ = TYPY.includes(a.typKat) ? a.typKat : null;\n  const existuje = (nazov) => kategorie.find((k) => norm(k['Kategória']) === norm(nazov));\n  if (a.op === 'pridat') {\n    if (!novy) return chyba('Zadaj názov kategórie.');\n    if (existuje(novy)) return chyba(`Kategória „${novy}“ už existuje.`);\n    return [{ json: { 'Kategória': novy, 'Typ': typ || 'Variabilné', 'Mesačný rozpočet': '' } }];\n  }\n  const r = existuje(a.kategoria);\n  if (!r) return chyba(`Kategóriu „${a.kategoria}“ som v hárku Kategórie nenašiel. Obnov appku.`);\n  if (a.op === 'zmazat') return [{ json: { row_number: r.row_number } }];\n  if (a.op === 'upravit') {\n    const o = { row_number: r.row_number };\n    if (novy && novy !== r['Kategória']) {\n      const iny = existuje(novy);\n      if (iny && iny.row_number !== r.row_number) return chyba(`Kategória „${novy}“ už existuje.`);\n      o['Kategória'] = novy;\n    }\n    if (typ && typ !== r['Typ']) o['Typ'] = typ;\n    if (Object.keys(o).length === 1) return chyba('Nič sa nezmenilo.');\n    return [{ json: o }];\n  }\n  return chyba('Neznáma akcia s kategóriou.');\n}\n\n// --- rozpočet kategórie ---\nif (a.typ === 'rozpocet') {\n  const r = kategorie.find((k) => norm(k['Kategória']) === norm(a.kategoria));\n  if (!r) return chyba(`Kategóriu „${a.kategoria}“ som v hárku Kategórie nenašiel.`);\n  const suma = a.suma === '' || a.suma == null ? '' : Number(a.suma);\n  if (suma !== '' && !(suma >= 0)) return chyba('Rozpočet musí byť kladné číslo.');\n  return [{ json: { row_number: r.row_number, 'Mesačný rozpočet': suma } }];\n}\n\nconst riadky = [...new Set((a.riadky || []).map(Number).filter((n) => Number.isInteger(n) && n > 1))].sort((x, y) => y - x);\nif (!riadky.length) return chyba('Nevybral si žiadny záznam.');\nconst ocakavany = norm(a.popis);\nfor (const n of riadky) {\n  const r = podlaCisla[n];\n  if (!r) return chyba(`Riadok ${n} je už prázdny – obnov appku a skús znova.`);\n  const bunky = Object.entries(r).filter(([k]) => k !== 'row_number').map(([, v]) => norm(v));\n  if (ocakavany && !bunky.some((b) => b === ocakavany || b.includes(ocakavany))) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${n} už nie je „${a.popis}“). Obnov appku a skús znova.`);\n  }\n  if (a.kontrolaKat && a.harok !== 'prijmy' && norm(r['Kategória']) !== norm(a.kontrolaKat)) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${n} už nie je „${a.popis}“ v kategórii ${a.kontrolaKat}). Obnov appku a skús znova.`);\n  }\n}\n\nif (a.typ === 'zmazat') return riadky.map((n) => ({ json: { row_number: n } }));\n\nif (a.typ === 'upravit') {\n  const z = a.zmeny || {};\n  const prijem = a.harok === 'prijmy';\n  const m = String(z.datum || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  const cislo = (v) => Number(String(v ?? '').replace(/\\s/g, '').replace(',', '.'));\n  const typKat = (k) => kategorie.find((r) => norm(r['Kategória']) === norm(k))?.['Typ'] || null;\n  const out = [];\n  for (const n of riadky) {\n    const r = podlaCisla[n];\n    const o = { row_number: n };\n    if (m) { o['Dátum'] = `${m[1]}-${m[2]}-${m[3]}`; if (!prijem) o['Mesiac'] = +m[2]; }\n    if (z.popis != null && String(z.popis).trim()) o[prijem ? 'Popis / zdroj príjmu' : 'Popis / položky'] = String(z.popis).trim();\n    if (z.ucet) o['Účet'] = z.ucet;\n    if (typeof z.hotovo === 'boolean') o[prijem ? 'Prijaté?' : 'Zaplatené?'] = z.hotovo;\n    if (!prijem && z.kategoria) { o['Kategória'] = z.kategoria; const t = typKat(z.kategoria); if (t) o['Typ'] = t; }\n    if (z.suma != null && z.suma !== '' && riadky.length === 1) {\n      const s = cislo(z.suma);\n      if (!(s >= 0)) return chyba('Suma musí byť číslo.');\n      if (prijem) o['Suma'] = s;\n      else {\n        const mena = String(r['Mena platby'] || 'CZK').toUpperCase();\n        const kurz = mena === 'CZK' ? 1 : cislo(r['Kurz']) || null;\n        o['Suma platby'] = s;\n        if (kurz) { const czk = Math.round(s * kurz * 100) / 100; o['Suma'] = czk; o['Suma v CZK'] = czk; }\n      }\n    }\n    if (Object.keys(o).length > 1) out.push({ json: o });\n  }\n  if (!out.length) return chyba('Nič sa nezmenilo.');\n  return out;\n}\nreturn chyba('Neznáma akcia.');\n"
       },
       "name": "Akcia - skontrolovat",
       "type": "n8n-nodes-base.code",
@@ -1866,7 +1887,14 @@
           "mode": "name",
           "value": "Príjmy"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "name": "Sheet - Precitat Prijmy",
       "type": "n8n-nodes-base.googleSheets",
@@ -1992,7 +2020,9 @@
           "mode": "name",
           "value": "Príjmy"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        },
         "columns": {
           "mappingMode": "autoMapInputData",
           "value": {},
@@ -2032,7 +2062,9 @@
           "mode": "name",
           "value": "Príjmy"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        },
         "columns": {
           "mappingMode": "autoMapInputData",
           "value": {},
@@ -2069,7 +2101,14 @@
           "mode": "name",
           "value": "={{ ({ prijmy: 'Príjmy', kategorie: 'Kategórie' })[$('Najst pouzivatela').first().json.riadkyAkcia.harok] || 'Výdavky' }}"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "name": "Akcia - nacitat harok",
       "type": "n8n-nodes-base.googleSheets",
@@ -2100,7 +2139,14 @@
           "mode": "name",
           "value": "Kategórie"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "name": "Akcia - nacitat kategorie",
       "type": "n8n-nodes-base.googleSheets",
@@ -2279,7 +2325,9 @@
           "mode": "name",
           "value": "={{ ({ prijmy: 'Príjmy', kategorie: 'Kategórie' })[$('Najst pouzivatela').first().json.riadkyAkcia.harok] || 'Výdavky' }}"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        },
         "columns": {
           "mappingMode": "autoMapInputData",
           "value": {},
@@ -2484,7 +2532,9 @@
           "mode": "name",
           "value": "Kategórie"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        },
         "columns": {
           "mappingMode": "autoMapInputData",
           "value": {},
@@ -2522,7 +2572,9 @@
           "mode": "name",
           "value": "Kategórie"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        },
         "columns": {
           "mappingMode": "autoMapInputData",
           "value": {},
@@ -2608,7 +2660,9 @@
           "mode": "name",
           "value": "Výdavky"
         },
-        "options": {},
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        },
         "columns": {
           "mappingMode": "autoMapInputData",
           "value": {},
@@ -2648,7 +2702,14 @@
           "mode": "name",
           "value": "Kategórie"
         },
-        "options": {}
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
       },
       "name": "Sheet - Nacitat kategorie",
       "type": "n8n-nodes-base.googleSheets",
@@ -2729,6 +2790,13 @@
         [
           {
             "node": "Parsovat JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Priprav odpoved (chyba AI)",
             "type": "main",
             "index": 0
           }

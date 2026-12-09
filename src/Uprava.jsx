@@ -35,7 +35,7 @@ export default function UpravitTlacidlo({ p, data, onUpravene }) {
     if (!Object.keys(zmeny).length) return zavri();
     setStav('uklada');
     try {
-      const r = await upravZaznam(prijem ? 'prijmy' : 'vydavky', riadky, p.popis, zmeny);
+      const r = await upravZaznam(prijem ? 'prijmy' : 'vydavky', riadky, p.popis, zmeny, prijem ? null : p.kategoria);
       zavri();
       onUpravene?.(r.text);
     } catch (err) {

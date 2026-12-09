@@ -14,7 +14,7 @@ export default function ZmazatTlacidlo({ p, harok, onZmazane }) {
     if (!window.confirm(`Zmazať „${p.popis}“ – ${kc(p.suma)}?${viac}\n\nRiadok sa natrvalo odstráni z hárku.`)) return;
     setStav('maze');
     try {
-      const r = await zmazZaznam(harok, riadky, p.popis);
+      const r = await zmazZaznam(harok, riadky, p.popis, harok === 'prijmy' ? null : p.kategoria);
       setStav(null);
       onZmazane?.(r.text);
     } catch (err) {
