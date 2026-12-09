@@ -119,7 +119,7 @@ export default function App() {
         ) : !data ? (
           <div className="obsah"><div className="nacitavanie">{nacitava ? 'Načítavam dáta z tvojho hárku…' : 'Dáta sa nepodarilo načítať.'}</div></div>
         ) : tab === 'prehlad' ? (
-          <Prehlad data={data} onTab={setTab} />
+          <Prehlad data={data} onTab={setTab} onZapisane={poZapise} />
         ) : tab === 'kategorie' ? (
           <Kategorie data={data} onZapisane={poZapise} />
         ) : tab === 'ciele' ? (

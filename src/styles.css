@@ -396,3 +396,21 @@ dialog.vzhlad-dialog form { padding: 0; }
 .chat-vstup .primarne { padding: 0 16px; }
 @media (max-width: 860px) { .asistent .chat-karta { min-height: calc(100vh - 260px); } .chat-vstup { bottom: calc(64px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .chat-ai.pise span { animation: none; } }
+
+/* --- Správa účtov --- */
+dialog.sprava-uctov { width: min(600px, calc(100vw - 24px)); }
+.ucet-hlavicka, .ucet-riadok { display: grid; grid-template-columns: minmax(0, 1fr) 84px 120px 80px; gap: 8px; align-items: center; }
+.ucet-hlavicka span { font-size: 12px; color: var(--text3); font-weight: 600; }
+.ucet-riadok input, .ucet-riadok select { font: inherit; font-size: 16px; color: var(--text); border: 1px solid var(--ciara2); border-radius: 10px; padding: 8px 10px; background: #fff; min-height: 42px; min-width: 0; box-sizing: border-box; width: 100%; }
+.ucet-riadok select { padding: 8px 6px; }
+.ucet-riadok input[aria-invalid="true"] { border-color: #B42318; }
+.ucet-riadok .ikona.maly-kos { justify-self: center; }
+.ucet-riadok .maly, .ucet-riadok .primarne.male { padding: 8px 6px; min-height: 42px; font-size: 14px; width: 100%; }
+.ucet-stav { grid-column: 1 / -1; font-size: 12px; color: var(--text3); margin-top: -4px; }
+.sprava-uctov .kat-tabulka { gap: 12px; }
+dialog.sprava-kat form.ucet-riadok { display: grid; flex-direction: initial; padding: 12px 0 0; gap: 8px; }
+@media (max-width: 520px) {
+  .ucet-hlavicka { display: none; }
+  .ucet-riadok { grid-template-columns: 78px minmax(0, 1fr) 72px; }
+  .ucet-riadok .ucet-nazov { grid-column: 1 / -1; }
+}

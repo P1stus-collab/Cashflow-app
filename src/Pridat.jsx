@@ -23,6 +23,7 @@ export default function Pridat({ data, onZapisane }) {
   const [log, setLog] = useState([]);
   const fileRef = useRef(null);
   const ucty = (data?.ucty || []).filter((u) => !/invest/i.test(u.nazov)).map((u) => u.nazov);
+  const meny = Object.fromEntries((data?.ucty || []).map((u) => [u.nazov, u.mena]));
 
   async function vyberFoto(e) {
     const f = e.target.files?.[0];
@@ -76,7 +77,7 @@ export default function Pridat({ data, onZapisane }) {
           <label className="pole">
             Zaplatené z účtu
             <select value={ucet} onChange={(e) => setUcet(e.target.value)}>
-              {(ucty.length ? ucty : ['Osobný účet', 'Cash']).map((u) => <option key={u}>{u}</option>)}
+              {(ucty.length ? ucty : ['Osobný účet', 'Cash']).map((u) => <option key={u} value={u}>{u}{meny[u] && meny[u] !== 'CZK' ? ` (${meny[u]})` : ''}</option>)}
             </select>
           </label>
           <button className="primarne" disabled={!foto || posiela} onClick={() => odoslat({ foto, ucet })}>
