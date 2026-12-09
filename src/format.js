@@ -1,0 +1,42 @@
+export const MESIACE = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+export const MESIACE_SKR = ['jan', 'feb', 'mar', 'apr', 'máj', 'jún', 'júl', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+export function kc(n, mena = 'CZK') {
+  const s = Math.round(Number(n) || 0).toLocaleString('sk-SK');
+  return mena === 'EUR' ? `${s} €` : `${s} Kč`;
+}
+
+export function kcZnamienko(n) {
+  const v = Math.round(Number(n) || 0);
+  return (v > 0 ? '+ ' : v < 0 ? '− ' : '') + kc(Math.abs(v));
+}
+
+export function parseIso(s) {
+  if (!s) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function datumKratko(s) {
+  const d = parseIso(s);
+  return d ? `${d.getDate()}. ${d.getMonth() + 1}.` : '';
+}
+
+export function dniDo(s) {
+  const d = parseIso(s);
+  if (!d) return null;
+  const dnes = new Date();
+  dnes.setHours(0, 0, 0, 0);
+  return Math.round((d - dnes) / 86400000);
+}
+
+export function kedy(s) {
+  const n = dniDo(s);
+  if (n == null) return '';
+  if (n === 0) return 'dnes';
+  if (n === 1) return 'zajtra';
+  if (n === -1) return 'včera';
+  if (n < 0) return `pred ${-n} dňami`;
+  if (n < 5) return `o ${n} dni`;
+  return `o ${n} dní`;
+}

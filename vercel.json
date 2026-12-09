@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/zaznam", "destination": "https://mojeautomatizace.eu/webhook/cashflow/zaznam" },
+    { "source": "/api/prehlad", "destination": "https://mojeautomatizace.eu/webhook/cashflow/prehlad" }
+  ]
+}
