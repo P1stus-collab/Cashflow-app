@@ -39,6 +39,7 @@ export function demoPrehlad() {
     zoznamKategorii: ['Jedlo', 'Tankovanie', 'Bývanie', 'Splátka dlhu', 'Predplatné', 'Zábava', 'Ostatné'],
     kategorieInfo: [['Jedlo', 'Variabilné'], ['Tankovanie', 'Variabilné'], ['Bývanie', 'Fixné'], ['Splátka dlhu', 'Fixné'], ['Predplatné', 'Fixné'], ['Zábava', 'Variabilné'], ['Ostatné', 'Variabilné']].map(([nazov, typ]) => ({ nazov, typ })),
     vydavkyRok: demoVydavky(),
+    ciele: demoCiele,
     prijmyRok: [{ mesiac: mes, datum: d(1), popis: 'Fleda', suma: 1000, ucet: 'Cash', prijate: true, riadok: 9 }, { mesiac: mes, datum: d(15), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', prijate: false, riadok: 8 }],
     posledne: [
       { datum: d(Math.max(1, dnes.getDate())), popis: 'BILLA', kategoria: 'Jedlo', zdroj: 'Bloček', suma: 374.1, poloziek: 8 },
@@ -49,7 +50,25 @@ export function demoPrehlad() {
   };
 }
 
+const demoCiele = [
+  { nazov: 'Dovolenka – leto', ciel: 25000, nasetrene: 18000, mesacne: 2000, termin: `${rok + 1}-06`, vzhlad: { tvar: 'klasicky', farba: '#0F8A7E', ikona: 'lietadlo', stitok: '', hladina: 'vlny', ukaz: 'percenta' }, riadok: 2 },
+  { nazov: 'Notebook', ciel: 35000, nasetrene: 21500, mesacne: 1500, termin: '', vzhlad: { tvar: 'zavaranina', farba: '#6D4AE0', ikona: 'notebook', stitok: '', hladina: 'bublinky', ukaz: 'percenta' }, riadok: 3 },
+  { nazov: 'Rezerva na 3 mesiace', ciel: 50000, nasetrene: 14626, mesacne: 3000, termin: '', vzhlad: { tvar: 'gula', farba: '#1D4ED8', ikona: 'stit', stitok: '', hladina: 'vlny', ukaz: 'percenta' }, riadok: 4 },
+  { nazov: 'Auto', ciel: 150000, nasetrene: 45000, mesacne: 5000, termin: `${rok + 2}-09`, vzhlad: { tvar: 'flasa', farba: '#C2410C', ikona: 'auto', stitok: '', hladina: 'hladka', ukaz: 'suma' }, riadok: 5 },
+];
+
 export function demoZaznam(body) {
+  if (body.akcia === 'ciel') {
+    const c = body.ciel || {};
+    const i = demoCiele.findIndex((x) => x.nazov === c.povodny);
+    const t = { pridat: 'pridaný', upravit: 'upravený', zmazat: 'zmazaný', vzhlad: 'vzhľad uložený', odlozit: 'aktualizovaný' }[body.op] || 'upravený';
+    if (body.op === 'pridat') demoCiele.push({ nazov: c.nazov, ciel: c.ciel, nasetrene: c.nasetrene || 0, mesacne: c.mesacne || 0, termin: c.termin || '', vzhlad: c.vzhlad, riadok: demoCiele.length + 2 });
+    else if (i >= 0 && body.op === 'zmazat') demoCiele.splice(i, 1);
+    else if (i >= 0 && body.op === 'vzhlad') demoCiele[i] = { ...demoCiele[i], vzhlad: c.vzhlad };
+    else if (i >= 0 && body.op === 'odlozit') demoCiele[i] = { ...demoCiele[i], nasetrene: Math.max(0, demoCiele[i].nasetrene + c.vklad) };
+    else if (i >= 0 && body.op === 'upravit') demoCiele[i] = { ...demoCiele[i], nazov: c.nazov || demoCiele[i].nazov, ciel: c.ciel === '' ? demoCiele[i].ciel : c.ciel, nasetrene: c.nasetrene === '' ? demoCiele[i].nasetrene : c.nasetrene, mesacne: c.mesacne || 0, termin: c.termin || '' };
+    return { ok: true, text: `✅ Cieľ ${c.nazov || c.povodny}: ${t} (ukážka – uloží sa len do obnovenia stránky)` };
+  }
   if (body.akcia === 'kategoria') return { ok: true, text: `✅ ${body.op === 'pridat' ? 'Pridaná' : body.op === 'zmazat' ? 'Zmazaná' : 'Upravená'} kategória ${body.novy || body.kategoria} (ukážka)` };
   if (body.akcia === 'upravit') return { ok: true, text: `✏️ Upravené: ${body.popis} (ukážka – nič sa naozaj nezmenilo)` };
   if (body.akcia === 'rozpocet') return { ok: true, text: `✅ Rozpočet ${body.kategoria}: ${body.suma} Kč (ukážka)` };
