@@ -37,6 +37,7 @@ export function demoPrehlad() {
     },
     rozpocty: { Jedlo: 6000, Tankovanie: 3000, Zábava: 1500, Bývanie: 18000, Predplatné: 1200 },
     zoznamKategorii: ['Jedlo', 'Tankovanie', 'Bývanie', 'Splátka dlhu', 'Predplatné', 'Zábava', 'Ostatné'],
+    kategorieInfo: [['Jedlo', 'Variabilné'], ['Tankovanie', 'Variabilné'], ['Bývanie', 'Fixné'], ['Splátka dlhu', 'Fixné'], ['Predplatné', 'Fixné'], ['Zábava', 'Variabilné'], ['Ostatné', 'Variabilné']].map(([nazov, typ]) => ({ nazov, typ })),
     vydavkyRok: demoVydavky(),
     prijmyRok: [{ mesiac: mes, datum: d(1), popis: 'Fleda', suma: 1000, ucet: 'Cash', prijate: true, riadok: 9 }, { mesiac: mes, datum: d(15), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', prijate: false, riadok: 8 }],
     posledne: [
@@ -49,6 +50,7 @@ export function demoPrehlad() {
 }
 
 export function demoZaznam(body) {
+  if (body.akcia === 'kategoria') return { ok: true, text: `✅ ${body.op === 'pridat' ? 'Pridaná' : body.op === 'zmazat' ? 'Zmazaná' : 'Upravená'} kategória ${body.novy || body.kategoria} (ukážka)` };
   if (body.akcia === 'upravit') return { ok: true, text: `✏️ Upravené: ${body.popis} (ukážka – nič sa naozaj nezmenilo)` };
   if (body.akcia === 'rozpocet') return { ok: true, text: `✅ Rozpočet ${body.kategoria}: ${body.suma} Kč (ukážka)` };
   if (body.akcia === 'zmazat') return { ok: true, text: `🗑️ Zmazané: ${body.popis} (ukážka – nič sa naozaj nezmazalo)` };

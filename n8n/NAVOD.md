@@ -86,3 +86,8 @@ Dostane ju len ten, kto má v tabuľke Používatelia vyplnený `telegram_chat_i
 - **Upraviť** – ceruzka: popis, suma, dátum, kategória, účet, zaplatené/prijaté.
 - **Rozpočet** – v Kategóriách rozklikni kategóriu → „Mesačný rozpočet“. Zapíše sa do hárku Kategórie.
 Pred každou zmenou workflow overí, že riadok v hárku je stále ten istý (inak nič nezmení).
+
+## Kategórie z appky
+V appke **Kategórie → Upraviť kategórie** pridáš, premenuješ, zmeníš typ (Fixné/Variabilné) alebo zmažeš kategóriu.
+- Premenovanie sa prepíše aj pri všetkých platbách v hárku Výdavky.
+- AI (bloček aj textové príkazy) berie zoznam kategórií z hárku **Kategórie** – nová kategória sa dá použiť hneď.

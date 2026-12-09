@@ -5,6 +5,7 @@ import ZmazatTlacidlo from './Zmazat';
 import UpravitTlacidlo from './Uprava';
 import { nastavRozpocet } from './api';
 import { IconLupa } from './icons';
+import SpravaKategorii from './SpravaKategorii';
 
 const TYP = { 'Fixné': 'fixný', 'Variabilné': 'variabilný' };
 
@@ -107,6 +108,7 @@ export default function Kategorie({ data, onZapisane }) {
           </details>
         );
       })}
+      {plne && <div className="kat-sprava"><SpravaKategorii data={data} onZmena={poZmene} /></div>}
       {!plne && <p className="popis">Zjednodušené zobrazenie – zoznam jednotlivých platieb, rozpočty a ostatné mesiace ukáže až n8n v3.</p>}
       <div className="legenda">
         <span><i style={{ background: 'var(--prijem)' }} />zaplatené</span>

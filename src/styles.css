@@ -239,3 +239,17 @@ dialog.uprava h2 { margin: 0; font-size: 20px; }
 .rozpocet-edit input { font: inherit; font-size: 16px; width: 120px; border: 1px solid var(--ciara2); border-radius: 10px; padding: 8px 10px; min-height: 40px; }
 .kat-zoznam.bez-okraja { padding: 0; border-top: 0; }
 .kat-suma b.plus { color: var(--prijem); }
+
+/* sprava kategorii */
+dialog.sprava-kat { width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
+.sprava-kat-obsah { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.sprava-kat h2 { margin: 0; font-size: 20px; }
+.kat-tabulka { display: flex; flex-direction: column; gap: 8px; }
+.kat-riadok { display: grid; grid-template-columns: minmax(0, 1fr) 134px 80px; gap: 8px; align-items: center; }
+.kat-riadok input, .kat-riadok select { font: inherit; font-size: 16px; color: var(--text); border: 1px solid var(--ciara2); border-radius: 10px; padding: 8px 10px; background: #fff; min-height: 42px; min-width: 0; box-sizing: border-box; width: 100%; }
+.kat-riadok .ikona.maly-kos { justify-self: center; }
+.kat-novy { padding-top: 12px; border-top: 1px solid var(--ciara); }
+.kat-sprava { display: flex; justify-content: center; }
+@media (max-width: 420px) { .kat-riadok { grid-template-columns: minmax(0, 1fr) 124px 72px; } .kat-riadok select { padding: 8px 6px; } }
+dialog.sprava-kat form.kat-riadok { display: grid; flex-direction: initial; padding: 12px 0 0; gap: 8px; }
+.kat-riadok .maly, .kat-riadok .primarne.male { padding: 8px 6px; min-height: 42px; font-size: 14px; width: 100%; }
