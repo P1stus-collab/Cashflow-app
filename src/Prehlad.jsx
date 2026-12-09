@@ -1,6 +1,7 @@
 import { kc, kedy, datumKratko, MESIACE, povodnaSuma } from './format';
 import { PrijmyVydavkyGraf, Legenda } from './charts';
 import { prognoza } from './forecast';
+import SpravaUctov from './SpravaUctov';
 
 export function Karta({ titulok, akcia, children, className = '' }) {
   return (
@@ -29,7 +30,7 @@ export function PlatbaRiadok({ p, akcia }) {
   );
 }
 
-export default function Prehlad({ data, onTab }) {
+export default function Prehlad({ data, onTab, onZapisane }) {
   const pg = prognoza(data, 3);
   const cur = data.tentoMesiac.mesiac;
   const m = data.mesiace[cur - 1];
@@ -91,7 +92,7 @@ export default function Prehlad({ data, onTab }) {
             </div>
           ))}
         </Karta>
-        <Karta titulok="Účty">
+        <Karta titulok="Účty" akcia={<SpravaUctov data={data} onZmena={(t, err) => onZapisane?.(err)} />}>
           {data.ucty.map((u) => (
             <div key={u.nazov} className="riadok"><span>{u.nazov}{u.mena !== 'CZK' && u.sumaCzk != null ? <small>≈ {kc(u.sumaCzk)}</small> : null}</span><b>{kc(u.suma, u.mena)}</b></div>
           ))}

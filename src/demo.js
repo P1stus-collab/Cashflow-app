@@ -74,6 +74,7 @@ export function demoZaznam(body) {
   if (body.akcia === 'upravit') return { ok: true, text: `✏️ Upravené: ${body.popis} (ukážka – nič sa naozaj nezmenilo)` };
   if (body.akcia === 'rozpocet') return { ok: true, text: `✅ Rozpočet ${body.kategoria}: ${body.suma} Kč (ukážka)` };
   if (body.akcia === 'zmazat') return { ok: true, text: `🗑️ Zmazané: ${body.popis} (ukážka – nič sa naozaj nezmazalo)` };
+  if (body.akcia === 'ucet') return { ok: true, text: `✅ Účet ${body.ucet?.nazov || body.ucet?.povodny} ${body.op === 'pridat' ? 'pridaný' : body.op === 'zmazat' ? 'zmazaný' : 'upravený'} (ukážka – nič sa naozaj nezmenilo)` };
   if (body.akcia === 'chat') return { ok: true, text: `V ukážke neviem čítať skutočné dáta, ale v appke ti odpoviem z tvojej tabuľky. Napríklad: tento mesiac si zatiaľ minul **4 260 Kč**, z toho najviac na **Jedlo (1 860 Kč)**. Do rozpočtu sa zatiaľ zmestíš.` };
   if (body.image) return { ok: true, text: `✅ Zapísané: BILLA — 374.1 CZK (${body.ucet || 'Osobný účet'})\n(ukážka – nič sa naozaj neuložilo)` };
   return { ok: true, text: `✅ Rozumiem: „${body.text}“\n(ukážka – v skutočnej appke to spracuje n8n a zapíše do hárku)` };

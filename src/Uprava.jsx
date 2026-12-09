@@ -15,6 +15,7 @@ export default function UpravitTlacidlo({ p, data, onUpravene }) {
   const viac = riadky.length > 1;
   const kategorie = data?.zoznamKategorii?.length ? data.zoznamKategorii : (Object.keys(data?.rozpocty || {}).length ? Object.keys(data.rozpocty) : PREDVOLENE_KATEGORIE);
   const ucty = (data?.ucty || []).map((u) => u.nazov);
+  const meny = Object.fromEntries((data?.ucty || []).map((u) => [u.nazov, u.mena]));
 
   useEffect(() => { if (form) dlg.current?.showModal(); }, [form]);
   if (!riadky.length) return null;
@@ -70,7 +71,7 @@ export default function UpravitTlacidlo({ p, data, onUpravene }) {
             {ucty.length > 0 && (
               <label className="pole">Účet
                 <select value={form.ucet} onChange={zmen('ucet')}>
-                  {[...new Set([form.ucet, ...ucty])].map((u) => <option key={u} value={u}>{u || '–'}</option>)}
+                  {[...new Set([form.ucet, ...ucty])].map((u) => <option key={u} value={u}>{u || '–'}{meny[u] && meny[u] !== 'CZK' ? ` (${meny[u]})` : ''}</option>)}
                 </select>
               </label>
             )}

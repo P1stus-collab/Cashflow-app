@@ -132,3 +132,11 @@ appka: obrazovka Asistent ──────────────────
 * **Appka** – ikona bubliny v hornej lište (na PC aj položka *Asistent* v menu). Rozhovor si pamätá posledných 10 správ, *Nový rozhovor* začne odznova.
 * **Telegram** – stačí napísať otázku („koľko som minul na jedlo?“, „zmestím sa do rozpočtu?“). Rozhovor sa začína každý deň nanovo.
 * Model zmeníš v sub-workflowe v uzle **Gemini**, správanie (tón, dĺžku odpovedí) v uzle **Pripravit kontext** (premenná `systemPrompt`).
+
+## Správa účtov v appke
+Prehľad → karta **Účty** → **Upraviť**: pridáš účet (názov, mena, počiatočný stav), premenuješ ho, zmeníš menu alebo počiatočný stav, alebo ho zmažeš.
+* Zapisuje sa do hárku **Účty**. Nový účet ide do prvého voľného riadku nad „Spolu (CZK)“ a workflow mu doplní aj vzorce (stav, kurz).
+* Premenovanie sa prepíše aj vo Výdavkoch, Príjmoch a Presunoch.
+* Zmazanie vyčistí len názov, menu a počiatočný stav (vzorce v riadku ostanú pre ďalší účet). Staršie platby si názov ponechajú.
+* Zoznam účtov pre AI (bločky, príkazy) sa odteraz berie z hárku Účty, nie zo stĺpca `ucty` v tabuľke Používatelia (ten sa použije, len ak je hárok prázdny).
+  Keď v príkaze nenapíšeš menu, použije sa mena účtu (napr. „obed 12 z Revolut EUR“ = 12 €).
