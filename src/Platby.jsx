@@ -13,8 +13,12 @@ export default function Platby({ data, onZapisane }) {
 
   async function zaplatene(p, i) {
     setStav((s) => ({ ...s, [i]: { posiela: true } }));
+    const mm = String(cur).padStart(2, '0');
+    const prikaz = p.typ === 'prijem'
+      ? `dostal som príjem ${p.popis} (mesiac ${mm})`
+      : `zaplatil som ${p.popis} (kategória ${p.kategoria}${p.dlh ? `, dlh ${p.dlh}` : ''}, mesiac ${mm})`;
     try {
-      const r = await posliText(`zaplatil som ${p.popis} (kategória ${p.kategoria}${p.dlh ? `, dlh ${p.dlh}` : ''}, mesiac ${String(cur).padStart(2, '0')})`);
+      const r = await posliText(prikaz);
       setStav((s) => ({ ...s, [i]: { text: r.text, ok: r.ok } }));
       onZapisane?.();
     } catch (err) {
@@ -46,9 +50,20 @@ export default function Platby({ data, onZapisane }) {
 
       <Karta titulok="Očakávané príjmy">
         {prijmy.length === 0 && <p className="prazdne">Tento mesiac už žiadny príjem nečakáš.</p>}
-        {prijmy.map((p, i) => <PlatbaRiadok key={i} p={p} />)}
+        {prijmy.map((p, j) => {
+          const i = `p${j}`;
+          return (
+            <div key={i}>
+              <PlatbaRiadok p={p} akcia={
+                stav[i]?.ok ? <span className="hotovo"><IconCheck /></span> :
+                  <button className="maly" disabled={stav[i]?.posiela} onClick={() => zaplatene(p, i)}>{stav[i]?.posiela ? '…' : 'Prijaté'}</button>
+              } />
+              {stav[i]?.text && <p className={`odpoved-mala ${stav[i].ok ? '' : 'chyba'}`}>{stav[i].text}</p>}
+            </div>
+          );
+        })}
       </Karta>
-      <p className="popis">Tlačidlo „Zaplatené“ pošle do n8n rovnaký príkaz, ako keď napíšeš botovi „zaplatil som …“. V hárku sa riadok označí Zaplatené? = TRUE. Novú pravidelnú platbu naplánuješ v Pridať → Napísať.</p>
+      <p className="popis">Tlačidlo „Zaplatené“ pošle do n8n rovnaký príkaz, ako keď napíšeš botovi „zaplatil som …“. V hárku sa riadok označí Zaplatené? = TRUE. „Prijaté“ pri príjme označí Prijaté? = TRUE. Novú pravidelnú platbu naplánuješ v Pridať → Napísať.</p>
     </div>
   );
 }

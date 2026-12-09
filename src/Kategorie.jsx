@@ -6,12 +6,9 @@ const TYP = { 'Fixné': 'fixný', 'Variabilné': 'variabilný' };
 
 export default function Kategorie({ data }) {
   const [mesiac, setMesiac] = useState(data.tentoMesiac.mesiac);
-  if (!data.vydavkyRok) {
-    return <div className="obsah uzke"><Karta><p className="prazdne">Táto obrazovka potrebuje novú verziu n8n workflow (v3).</p></Karta></div>;
-  }
-
   const rozpocty = data.rozpocty || {};
-  const polozky = data.vydavkyRok.filter((v) => v.mesiac === mesiac);
+  const plne = Boolean(data.vydavkyRok);
+  const polozky = plne ? data.vydavkyRok.filter((v) => v.mesiac === mesiac) : zakladne(data);
   const nazvy = [...new Set([...Object.keys(rozpocty), ...polozky.map((p) => p.kategoria)])];
   const kategorie = nazvy.map((k) => {
     const pol = polozky.filter((p) => p.kategoria === k).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
@@ -27,9 +24,9 @@ export default function Kategorie({ data }) {
   return (
     <div className="obsah uzke">
       <div className="mesiac-prepinac">
-        <button className="ikona" aria-label="Predchádzajúci mesiac" disabled={mesiac <= 1} onClick={() => setMesiac(mesiac - 1)}>‹</button>
+        <button className="ikona" aria-label="Predchádzajúci mesiac" disabled={!plne || mesiac <= 1} onClick={() => setMesiac(mesiac - 1)}>‹</button>
         <strong>{MESIACE[mesiac - 1]} {data.rok}</strong>
-        <button className="ikona" aria-label="Ďalší mesiac" disabled={mesiac >= 12} onClick={() => setMesiac(mesiac + 1)}>›</button>
+        <button className="ikona" aria-label="Ďalší mesiac" disabled={!plne || mesiac >= 12} onClick={() => setMesiac(mesiac + 1)}>›</button>
       </div>
 
       <div className="suhrn-tmavy suhrn-3">
@@ -81,6 +78,7 @@ export default function Kategorie({ data }) {
           </details>
         );
       })}
+      {!plne && <p className="popis">Zjednodušené zobrazenie – zoznam jednotlivých platieb, rozpočty a ostatné mesiace ukáže až n8n v3.</p>}
       <div className="legenda">
         <span><i style={{ background: 'var(--prijem)' }} />zaplatené</span>
         <span><i className="vzor" />čaká na zaplatenie</span>
@@ -88,4 +86,12 @@ export default function Kategorie({ data }) {
       </div>
     </div>
   );
+}
+
+// Zalozne data pre stary workflow (v2): sucty zaplatenych za kategoriu + cakajuce platby.
+function zakladne(data) {
+  const t = data.tentoMesiac;
+  const zapl = Object.entries(t.kategorie || {}).map(([kategoria, suma]) => ({ mesiac: t.mesiac, kategoria, suma, zaplatene: true, popis: 'Zaplatené spolu', poloziek: 1 }));
+  const caka = (t.cakajuce || []).filter((p) => p.typ === 'vydavok').map((p) => ({ ...p, typ: null, mesiac: t.mesiac, kategoria: p.kategoria || 'Ostatné', zaplatene: false }));
+  return [...zapl, ...caka];
 }
