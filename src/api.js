@@ -35,6 +35,8 @@ async function call(path, body = {}) {
 export const nacitajPrehlad = () => call('prehlad').then((r) => r.data);
 export const posliText = (text) => call('zaznam', { text });
 export const zmazZaznam = (harok, riadky, popis) => call('zaznam', { akcia: 'zmazat', harok, riadky, popis });
+export const upravZaznam = (harok, riadky, popis, zmeny) => call('zaznam', { akcia: 'upravit', harok, riadky, popis, zmeny });
+export const nastavRozpocet = (kategoria, suma) => call('zaznam', { akcia: 'rozpocet', kategoria, suma });
 export const posliBlocek = (image, ucet) => call('zaznam', { image, mimeType: 'image/jpeg', ucet });
 
 // Zmensi fotku pred odoslanim (rychlejsie odoslanie, Gemini aj tak nepotrebuje 12 Mpx)

@@ -1223,7 +1223,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Overi Google prihlasenie z appky a zjednoti vstup do rovnakeho tvaru ako z Telegramu.\n// >>> SEM VLOZ svoj Google OAuth Client ID (z Google Cloud Console) <<<\nconst GOOGLE_CLIENT_ID = '230492077321-5oa7d4mcsdsu5dfh48h62a13qf4b0qbi.apps.googleusercontent.com';\n\nconst jePrehlad = $('Webhook - App prehlad').isExecuted;\nconst wh = jePrehlad ? $('Webhook - App prehlad').first().json : $('Webhook - App zaznam').first().json;\nconst body = wh.body || {};\nconst t = $json || {};\n\nconst prihlasenyOk =\n  t.aud === GOOGLE_CLIENT_ID &&\n  (t.email_verified === true || t.email_verified === 'true') &&\n  Number(t.exp) * 1000 > Date.now();\n\nreturn [{\n  json: {\n    zdroj: 'app',\n    akcia: jePrehlad ? 'prehlad' : (body.akcia === 'zmazat' ? 'zmazat' : 'zaznam'),\n    zmazat: body.akcia === 'zmazat' ? { harok: body.harok === 'prijmy' ? 'prijmy' : 'vydavky', riadky: Array.isArray(body.riadky) ? body.riadky.slice(0, 200) : [], popis: String(body.popis || '') } : null,\n    prihlasenyOk,\n    email: prihlasenyOk ? String(t.email).toLowerCase() : null,\n    chatId: null,\n    text: String(body.text || '').trim(),\n    caption: String(body.caption || '').trim(),\n    ucetApp: body.ucet || null,\n    jeFoto: !!body.image,\n    fileId: null,\n  },\n}];"
+        "jsCode": "// Overi Google prihlasenie z appky a zjednoti vstup do rovnakeho tvaru ako z Telegramu.\n// >>> SEM VLOZ svoj Google OAuth Client ID (z Google Cloud Console) <<<\nconst GOOGLE_CLIENT_ID = '230492077321-5oa7d4mcsdsu5dfh48h62a13qf4b0qbi.apps.googleusercontent.com';\n\nconst jePrehlad = $('Webhook - App prehlad').isExecuted;\nconst wh = jePrehlad ? $('Webhook - App prehlad').first().json : $('Webhook - App zaznam').first().json;\nconst body = wh.body || {};\nconst t = $json || {};\n\n// akcie nad riadkami harku (zmazat / upravit / rozpocet) + rozsahy, ktore treba pred tym nacitat\nconst AKCIE = ['zmazat', 'upravit', 'rozpocet'];\nfunction riadkyAkcia(b) {\n  const harok = b.akcia === 'rozpocet' ? 'kategorie' : (b.harok === 'prijmy' ? 'prijmy' : 'vydavky');\n  const nazov = harok === 'prijmy' ? 'Príjmy' : harok === 'kategorie' ? 'Kategórie' : 'Výdavky';\n  const riadky = (Array.isArray(b.riadky) ? b.riadky : []).map(Number).filter((n) => Number.isInteger(n) && n > 1).slice(0, 200);\n  const ranges = [`'${nazov}'!A1:P1`, ...riadky.map((r) => `'${nazov}'!A${r}:P${r}`), `'Kategórie'!A1:C60`];\n  return { typ: b.akcia, harok, riadky, popis: String(b.popis || ''), zmeny: b.zmeny || null,\n    kategoria: b.kategoria ? String(b.kategoria) : null, suma: b.suma ?? null, ranges: [...new Set(ranges)] };\n}\n\nconst prihlasenyOk =\n  t.aud === GOOGLE_CLIENT_ID &&\n  (t.email_verified === true || t.email_verified === 'true') &&\n  Number(t.exp) * 1000 > Date.now();\n\nreturn [{\n  json: {\n    zdroj: 'app',\n    akcia: jePrehlad ? 'prehlad' : (AKCIE.includes(body.akcia) ? 'riadky' : 'zaznam'),\n    riadkyAkcia: AKCIE.includes(body.akcia) ? riadkyAkcia(body) : null,\n    prihlasenyOk,\n    email: prihlasenyOk ? String(t.email).toLowerCase() : null,\n    chatId: null,\n    text: String(body.text || '').trim(),\n    caption: String(body.caption || '').trim(),\n    ucetApp: body.ucet || null,\n    jeFoto: !!body.image,\n    fileId: null,\n  },\n}];"
       },
       "id": "1c134b24-0734-4e72-bb52-96c1ddaf2dfd",
       "name": "Normalizovat vstup (App)",
@@ -1249,30 +1249,15 @@
     },
     {
       "parameters": {
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "list",
-          "value": "gid=0",
-          "cachedResultName": "Používatelia"
-        },
-        "options": {
-          "outputFormatting": {
-            "values": {
-              "general": "UNFORMATTED_VALUE",
-              "date": "FORMATTED_STRING"
-            }
-          }
-        }
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48/values/A1:H500",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
       },
       "id": "8c287da5-a00a-4126-8561-d211154e5b37",
       "name": "Sheet - Nacitat pouzivatelov",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         16624,
         13434
@@ -1283,11 +1268,12 @@
           "name": "Google Sheets account"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "executeOnce": true
     },
     {
       "parameters": {
-        "jsCode": "// Najde v tabulke \"Cashflow – Pouzivatelia\" kto pise (appka = podla Google e-mailu, Telegram = podla chat ID)\n// a k nemu ID jeho vlastneho cashflow hárku.\nconst zApp = $('Normalizovat vstup (App)').isExecuted;\nconst vstup = zApp ? $('Normalizovat vstup (App)').first().json : $('Normalizovat vstup (Telegram)').first().json;\nconst rows = $input.all().map((i) => i.json);\nconst aktivny = (r) => !(r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE');\n\nlet u = null;\nif (vstup.prihlasenyOk) {\n  if (vstup.zdroj === 'app') {\n    u = rows.find((r) => String(r.email || '').trim().toLowerCase() === vstup.email && aktivny(r));\n  } else {\n    u = rows.find((r) => String(r.telegram_chat_id || '').trim() !== '' &&\n      String(r.telegram_chat_id).trim() === String(vstup.chatId) && aktivny(r));\n  }\n}\n\nconst predvoleneUcty = ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst ucty = u && u.ucty ? String(u.ucty).split(';').map((s) => s.trim()).filter(Boolean) : predvoleneUcty;\n\nreturn [{\n  json: {\n    ...vstup,\n    najdeny: !!(u && u.sheet_id),\n    meno: u ? u.meno : null,\n    sheetId: u ? String(u.sheet_id).trim() : null,\n    ucty,\n  },\n}];"
+        "jsCode": "// Najde v tabulke \"Cashflow – Pouzivatelia\" kto pise (appka = podla Google e-mailu, Telegram = podla chat ID)\n// a k nemu ID jeho vlastneho cashflow hárku.\nconst zApp = $('Normalizovat vstup (App)').isExecuted;\nconst vstup = zApp ? $('Normalizovat vstup (App)').first().json : $('Normalizovat vstup (Telegram)').first().json;\n// tabulka Pouzivatelia (prvy harok) -> objekty podla hlavicky\nconst vals = $input.first().json.values || [];\nconst hl = (vals[0] || []).map((x) => String(x ?? '').trim().toLowerCase());\nconst rows = vals.slice(1).map((r) => Object.fromEntries(hl.map((k, j) => [k, (r || [])[j] ?? ''])));\nconst aktivny = (r) => !(r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE');\n\nlet u = null;\nif (vstup.prihlasenyOk) {\n  if (vstup.zdroj === 'app') {\n    u = rows.find((r) => String(r.email || '').trim().toLowerCase() === vstup.email && aktivny(r));\n  } else {\n    u = rows.find((r) => String(r.telegram_chat_id || '').trim() !== '' &&\n      String(r.telegram_chat_id).trim() === String(vstup.chatId) && aktivny(r));\n  }\n}\n\nconst predvoleneUcty = ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst ucty = u && u.ucty ? String(u.ucty).split(';').map((s) => s.trim()).filter(Boolean) : predvoleneUcty;\n\nreturn [{\n  json: {\n    ...vstup,\n    najdeny: !!(u && u.sheet_id),\n    meno: u ? u.meno : null,\n    sheetId: u ? String(u.sheet_id).trim() : null,\n    ucty,\n  },\n}];"
       },
       "id": "8df57d61-806e-4c7b-83d7-ec485d48fdb4",
       "name": "Najst pouzivatela",
@@ -1616,7 +1602,7 @@
           "conditions": [
             {
               "id": "21ea941a-cf10-44c5-8aad-9ae9349192df",
-              "leftValue": "={{ $('Najst pouzivatela').first().json.akcia === 'zmazat' }}",
+              "leftValue": "={{ $('Najst pouzivatela').first().json.akcia === 'riadky' }}",
               "rightValue": "true",
               "operator": {
                 "type": "boolean",
@@ -1630,7 +1616,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "name": "Je zmazanie?",
+      "name": "Je akcia s riadkami?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
@@ -1641,12 +1627,12 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $('Najst pouzivatela').first().json.sheetId + '?includeGridData=true&fields=' + encodeURIComponent('sheets(properties(sheetId,title),data(startRow,rowData(values(formattedValue))))') + '&' + (($('Najst pouzivatela').first().json.zmazat || {}).riadky || []).map(r => 'ranges=' + encodeURIComponent(\"'\" + (($('Najst pouzivatela').first().json.zmazat || {}).harok === 'prijmy' ? 'Príjmy' : 'Výdavky') + \"'!A\" + Number(r) + ':P' + Number(r))).join('&') }}",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $('Najst pouzivatela').first().json.sheetId + '?includeGridData=true&fields=' + encodeURIComponent('sheets(properties(sheetId,title),data(startRow,rowData(values(formattedValue))))') + '&' + $('Najst pouzivatela').first().json.riadkyAkcia.ranges.map(r => 'ranges=' + encodeURIComponent(r)).join('&') }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleSheetsOAuth2Api",
         "options": {}
       },
-      "name": "Zmazat - nacitat riadky",
+      "name": "Akcia - nacitat riadky",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -1663,9 +1649,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Overi, ze riadky, ktore chce appka zmazat, su stale tie iste (popis sedi), a pripravi poziadavku na zmazanie.\nconst vstup = $('Najst pouzivatela').first().json;\nconst z = vstup.zmazat || {};\nconst harok = z.harok === 'prijmy' ? 'Príjmy' : 'Výdavky';\nconst riadky = [...new Set((z.riadky || []).map(Number).filter((n) => Number.isInteger(n) && n > 1))].sort((a, b) => b - a);\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\n\nconst sheet = ($json.sheets || []).find((s) => s.properties && s.properties.title === harok);\nconst chyba = (text) => [{ json: { ok: false, status: 409, text } }];\nif (!riadky.length) return chyba('Nevybral si, čo zmazať.');\nif (!sheet) return chyba(`Hárok „${harok}“ som nenašiel.`);\n\n// obsah kazdeho riadku (data su v poradi rozsahov; startRow je 0-based)\nconst obsah = {};\nfor (const g of sheet.data || []) {\n  const r = (g.startRow || 0) + 1;\n  obsah[r] = ((g.rowData || [])[0]?.values || []).map((v) => v.formattedValue ?? '');\n}\nconst ocakavany = norm(z.popis);\nfor (const r of riadky) {\n  const bunky = (obsah[r] || []).map(norm);\n  if (!bunky.some((b) => b !== '')) return chyba(`Riadok ${r} je už prázdny – obnov appku a skús znova.`);\n  if (ocakavany && !bunky.some((b) => b === ocakavany || b.includes(ocakavany))) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${r} už nie je „${z.popis}“). Obnov appku a skús znova.`);\n  }\n}\n\nconst requests = riadky.map((r) => ({ deleteDimension: { range: { sheetId: sheet.properties.sheetId, dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }));\nreturn [{ json: {\n  ok: true,\n  text: `🗑️ Zmazané: ${z.popis || 'záznam'}${riadky.length > 1 ? ` (${riadky.length} ${riadky.length < 5 ? \"riadky\" : \"riadkov\"})` : ''} z hárku ${harok}.`,\n  url: `https://sheets.googleapis.com/v4/spreadsheets/${vstup.sheetId}:batchUpdate`,\n  body: { requests },\n} }];\n"
+        "jsCode": "// Akcie appky nad konkretnymi riadkami harku: zmazat / upravit / rozpocet.\n// Vstup: spreadsheets.get s rozsahmi (hlavicka, ciele riadky, Kategorie) -> overi, ze riadky su stale tie iste,\n// a pripravi jednu POST poziadavku (url + body) pre Google Sheets API.\nconst vstup = $('Najst pouzivatela').first().json;\nconst a = vstup.riadkyAkcia || {};\nconst HAROK = a.harok === 'prijmy' ? 'Príjmy' : a.harok === 'kategorie' ? 'Kategórie' : 'Výdavky';\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\nconst chyba = (text) => [{ json: { ok: false, status: 409, text } }];\nconst stlpec = (i) => String.fromCharCode(65 + i);\nconst base = `https://sheets.googleapis.com/v4/spreadsheets/${vstup.sheetId}`;\n\n// obsah riadkov po harkoch: { 'Výdavky': { 1: [...], 5: [...] }, 'Kategórie': {...} }\nconst harky = {};\nlet sheetIdNum = null;\nfor (const s of $json.sheets || []) {\n  const t = s.properties?.title; if (!t) continue;\n  if (t === HAROK) sheetIdNum = s.properties.sheetId;\n  harky[t] = harky[t] || {};\n  for (const g of s.data || []) {\n    (g.rowData || []).forEach((rd, i) => {\n      harky[t][(g.startRow || 0) + 1 + i] = (rd.values || []).map((v) => v.formattedValue ?? '');\n    });\n  }\n}\nconst tab = harky[HAROK] || {};\nconst hlav = (tab[1] || []).map((x) => String(x).trim());\nconst col = (nazov) => hlav.findIndex((x) => norm(x) === norm(nazov));\n\n// --- rozpočet kategórie ---\nif (a.typ === 'rozpocet') {\n  const kat = harky['Kategórie'] || {};\n  const h = (kat[1] || []).map((x) => norm(x));\n  const ck = h.indexOf(norm('Kategória')), cr = h.indexOf(norm('Mesačný rozpočet'));\n  if (ck < 0 || cr < 0) return chyba('V hárku Kategórie chýba stĺpec „Kategória“ alebo „Mesačný rozpočet“.');\n  const riadok = Object.keys(kat).map(Number).find((r) => r > 1 && norm(kat[r][ck]) === norm(a.kategoria));\n  if (!riadok) return chyba(`Kategóriu „${a.kategoria}“ som v hárku Kategórie nenašiel.`);\n  const suma = a.suma === '' || a.suma == null ? '' : Number(a.suma);\n  if (suma !== '' && !(suma >= 0)) return chyba('Rozpočet musí byť kladné číslo.');\n  return [{ json: { ok: true, text: suma === '' ? `Rozpočet pre ${a.kategoria} zrušený.` : `✅ Rozpočet ${a.kategoria}: ${suma} Kč mesačne.`,\n    url: `${base}/values:batchUpdate`, body: { valueInputOption: 'USER_ENTERED', data: [{ range: `'Kategórie'!${stlpec(cr)}${riadok}`, values: [[suma]] }] } } }];\n}\n\nconst riadky = [...new Set((a.riadky || []).map(Number).filter((n) => Number.isInteger(n) && n > 1))].sort((x, y) => y - x);\nif (!riadky.length) return chyba('Nevybral si žiadny záznam.');\nif (sheetIdNum == null) return chyba(`Hárok „${HAROK}“ som nenašiel.`);\n\n// overenie: riadok nie je prazdny a obsahuje ocakavany popis\nconst ocakavany = norm(a.popis);\nfor (const r of riadky) {\n  const bunky = (tab[r] || []).map(norm);\n  if (!bunky.some((b) => b !== '')) return chyba(`Riadok ${r} je už prázdny – obnov appku a skús znova.`);\n  if (ocakavany && !bunky.some((b) => b === ocakavany || b.includes(ocakavany))) {\n    return chyba(`Hárok sa medzitým zmenil (riadok ${r} už nie je „${a.popis}“). Obnov appku a skús znova.`);\n  }\n}\n\n// --- zmazanie ---\nif (a.typ === 'zmazat') {\n  const requests = riadky.map((r) => ({ deleteDimension: { range: { sheetId: sheetIdNum, dimension: 'ROWS', startIndex: r - 1, endIndex: r } } }));\n  const n = riadky.length;\n  return [{ json: { ok: true, text: `🗑️ Zmazané: ${a.popis || 'záznam'}${n > 1 ? ` (${n} ${n < 5 ? 'riadky' : 'riadkov'})` : ''}.`,\n    url: `${base}:batchUpdate`, body: { requests } } }];\n}\n\n// --- úprava ---\nif (a.typ === 'upravit') {\n  const z = a.zmeny || {};\n  const data = [];\n  const nastav = (r, nazov, hodnota) => {\n    const c = col(nazov); if (c < 0) return;\n    data.push({ range: `'${HAROK}'!${stlpec(c)}${r}`, values: [[hodnota]] });\n  };\n  const datum = (iso) => { const m = String(iso || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/); return m ? { text: `${+m[3]}.${+m[2]}.${m[1]}`, mes: +m[2] } : null; };\n  const d = datum(z.datum);\n  const cislo = (v) => Number(String(v ?? '').replace(/\\s/g, '').replace(',', '.'));\n  const jedenRiadok = riadky.length === 1;\n\n  // typ kategórie z hárku Kategórie\n  const kat = harky['Kategórie'] || {};\n  const kh = (kat[1] || []).map((x) => norm(x));\n  const typKat = (k) => { const r = Object.keys(kat).map(Number).find((rr) => rr > 1 && norm(kat[rr][kh.indexOf('kategoria')]) === norm(k)); return r ? kat[r][kh.indexOf('typ')] : null; };\n\n  for (const r of riadky) {\n    if (d) { nastav(r, 'Dátum', d.text); if (HAROK === 'Výdavky') nastav(r, 'Mesiac', d.mes); }\n    if (z.popis != null && String(z.popis).trim()) nastav(r, HAROK === 'Príjmy' ? 'Popis / zdroj príjmu' : 'Popis / položky', String(z.popis).trim());\n    if (z.ucet) nastav(r, 'Účet', z.ucet);\n    if (typeof z.hotovo === 'boolean') nastav(r, HAROK === 'Príjmy' ? 'Prijaté?' : 'Zaplatené?', z.hotovo);\n    if (HAROK === 'Výdavky' && z.kategoria) {\n      nastav(r, 'Kategória', z.kategoria);\n      const t = typKat(z.kategoria); if (t) nastav(r, 'Typ', t);\n    }\n    if (z.suma != null && z.suma !== '' && jedenRiadok) {\n      const s = cislo(z.suma);\n      if (!(s >= 0)) return chyba('Suma musí byť číslo.');\n      if (HAROK === 'Príjmy') nastav(r, 'Suma', s);\n      else {\n        const riadokBunky = tab[r] || [];\n        const mena = String(riadokBunky[col('Mena platby')] ?? 'CZK').toUpperCase();\n        const kurz = mena === 'CZK' ? 1 : cislo(riadokBunky[col('Kurz')]) || null;\n        nastav(r, 'Suma platby', s);\n        if (kurz) { const czk = Math.round(s * kurz * 100) / 100; nastav(r, 'Suma', czk); nastav(r, 'Suma v CZK', czk); }\n      }\n    }\n  }\n  if (!data.length) return chyba('Nič sa nezmenilo.');\n  return [{ json: { ok: true, text: `✏️ Upravené: ${z.popis || a.popis || 'záznam'}.`, url: `${base}/values:batchUpdate`, body: { valueInputOption: 'USER_ENTERED', data } } }];\n}\n\nreturn chyba('Neznáma akcia.');\n"
       },
-      "name": "Zmazat - skontrolovat",
+      "name": "Akcia - skontrolovat",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -1700,7 +1686,7 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "name": "Mozem zmazat?",
+      "name": "Akcia - mozem?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
@@ -1720,7 +1706,7 @@
         "jsonBody": "={{ JSON.stringify($json.body) }}",
         "options": {}
       },
-      "name": "Zmazat - zmazat riadky",
+      "name": "Akcia - zapisat do harku",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -1737,9 +1723,9 @@
     },
     {
       "parameters": {
-        "jsCode": "const p = $('Zmazat - skontrolovat').first().json;\nreturn [{ json: { text: p.text, status: 200 } }];"
+        "jsCode": "const p = $('Akcia - skontrolovat').first().json;\nreturn [{ json: { text: p.text, status: 200 } }];"
       },
-      "name": "Zmazat - odpoved",
+      "name": "Akcia - odpoved",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -1750,12 +1736,12 @@
     },
     {
       "parameters": {
-        "content": "## Mazanie z appky\nAppka pošle číslo riadku + popis. Najprv sa overí, že riadok v hárku je stále ten istý (nezmenil sa medzitým), až potom sa zmaže.",
+        "content": "## Úpravy z appky (zmazať / upraviť / rozpočet)\nAppka pošle číslo riadku + popis. Najprv sa overí, že riadok v hárku je stále ten istý, až potom sa zmení alebo zmaže.",
         "height": 200,
         "width": 1500,
         "color": 3
       },
-      "name": "Poznamka - mazanie",
+      "name": "Poznamka - akcie",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -1763,6 +1749,137 @@
         12434
       ],
       "id": "fe29129f-3704-4745-af66-7f05d68c1470"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Pripomienky - kazde rano o 7:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        15904,
+        15200
+      ],
+      "id": "8d2b0276-a2f6-433a-bd4e-038f566b0b39"
+    },
+    {
+      "parameters": {
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48/values/A1:H500",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "name": "Pripomienky - pouzivatelia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        16144,
+        15200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "3f4947d0-3714-4665-aa22-1ae94a1098ce"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pouzivatelia s Telegramom (len tym vieme poslat spravu)\nconst vals = $input.first().json.values || [];\nconst h = (vals[0] || []).map((x) => String(x ?? '').trim().toLowerCase());\nreturn vals.slice(1)\n  .map((r) => Object.fromEntries(h.map((k, j) => [k, (r || [])[j] ?? ''])))\n  .filter((u) => String(u.telegram_chat_id).trim() && String(u.sheet_id).trim() && String(u.aktivny).toUpperCase() !== 'FALSE')\n  .map((u) => ({ json: { chatId: String(u.telegram_chat_id).trim(), sheetId: String(u.sheet_id).trim(), meno: u.meno || '' } }));"
+      },
+      "name": "Pripomienky - komu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16384,
+        15200
+      ],
+      "id": "c7775712-4ae6-4d12-a907-fe80ad4fe1d3"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $json.sheetId + '/values/' + encodeURIComponent(\"'Výdavky'!A1:O\") + '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "name": "Pripomienky - nacitat vydavky",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        16624,
+        15200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "8de8d765-8903-4f6e-aba0-cfd835d626bf",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ranna pripomienka: pre kazdeho pouzivatela s Telegramom najde nezaplatene vydavky\n// po splatnosti, dnes a zajtra a posle jednu spravu. Ak nic nie je, neposiela nic.\nconst komu = $('Pripomienky - komu').all();\nconst kc = (n) => Math.round(n).toLocaleString('cs-CZ').replace(/ /g, ' ') + ' Kč';\nconst parse = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v ?? '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst num = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\\d,.-]/g, '').replace(',', '.')) || 0;\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst dnes = new Date(); dnes.setHours(0, 0, 0, 0);\nconst zajtra = new Date(dnes); zajtra.setDate(dnes.getDate() + 1);\nconst pred30 = new Date(dnes); pred30.setDate(dnes.getDate() - 30);\n\nconst out = [];\n$input.all().forEach((item, i) => {\n  const u = komu[i]?.json; if (!u) return;\n  const vals = item.json.values || [];\n  const h = (vals[0] || []).map((x) => String(x ?? '').trim());\n  const c = (n) => h.indexOf(n);\n  const skupiny = {};\n  for (const r of vals.slice(1)) {\n    if (!r || jeAno(r[c('Zaplatené?')])) continue;\n    const d = parse(r[c('Dátum')]); if (!d || d > zajtra || d < pred30) continue;\n    const popis = r[c('Popis / položky')] || r[c('Kategória')] || 'Platba';\n    const k = `${d.getTime()}|${popis}`;\n    skupiny[k] = skupiny[k] || { d, popis, suma: 0 };\n    skupiny[k].suma += num(r[c('Suma v CZK')] !== '' && r[c('Suma v CZK')] != null ? r[c('Suma v CZK')] : r[c('Suma platby')]);\n  }\n  const p = Object.values(skupiny).sort((a, b) => a.d - b.d);\n  if (!p.length) return;\n  const riadok = (x) => `• ${x.popis} – ${kc(x.suma)}`;\n  const po = p.filter((x) => x.d < dnes), dnesP = p.filter((x) => +x.d === +dnes), zajtraP = p.filter((x) => +x.d === +zajtra);\n  let text = `☀️ Dobré ráno${u.meno ? ', ' + u.meno : ''}!`;\n  if (dnesP.length) text += `\\n\\n📌 Dnes treba zaplatiť:\\n${dnesP.map(riadok).join('\\n')}`;\n  if (zajtraP.length) text += `\\n\\n🗓️ Zajtra:\\n${zajtraP.map(riadok).join('\\n')}`;\n  if (po.length) text += `\\n\\n⚠️ Po splatnosti:\\n${po.map((x) => `${riadok(x)} (${x.d.getDate()}.${x.d.getMonth() + 1}.)`).join('\\n')}`;\n  text += '\\n\\nKeď zaplatíš, daj v appke „Zaplatené“ alebo napíš „zaplatil som …“.';\n  out.push({ json: { chatId: u.chatId, text } });\n});\nreturn out;\n"
+      },
+      "name": "Pripomienky - pripravit spravu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16864,
+        15200
+      ],
+      "id": "56f03d26-ddc1-42b3-897e-05f0db490707"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Pripomienky - poslat na Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        17104,
+        15200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "zk2vqgtYiwFaz4Y1",
+          "name": "Telegram account"
+        }
+      },
+      "id": "f95e6780-73a1-494b-948c-4e534eb52e12",
+      "webhookId": "01c7f448-a624-45f7-b654-3354f5e4370a"
+    },
+    {
+      "parameters": {
+        "content": "## Ranné pripomienky\nKaždé ráno o 7:00 pošle na Telegram, čo treba dnes/zajtra zaplatiť a čo je po splatnosti. Len používateľom, ktorí majú v tabuľke Používatelia vyplnený telegram_chat_id. Keď nič nečaká, nepošle nič.",
+        "height": 220,
+        "width": 1500,
+        "color": 5
+      },
+      "name": "Poznamka - pripomienky",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        15864,
+        15040
+      ],
+      "id": "228cf062-78e8-437f-a84c-aa645e645942"
     }
   ],
   "pinData": {},
@@ -2482,7 +2599,7 @@
       "main": [
         [
           {
-            "node": "Je zmazanie?",
+            "node": "Je akcia s riadkami?",
             "type": "main",
             "index": 0
           }
@@ -2628,11 +2745,11 @@
         ]
       ]
     },
-    "Je zmazanie?": {
+    "Je akcia s riadkami?": {
       "main": [
         [
           {
-            "node": "Zmazat - nacitat riadky",
+            "node": "Akcia - nacitat riadky",
             "type": "main",
             "index": 0
           }
@@ -2646,33 +2763,33 @@
         ]
       ]
     },
-    "Zmazat - nacitat riadky": {
+    "Akcia - nacitat riadky": {
       "main": [
         [
           {
-            "node": "Zmazat - skontrolovat",
+            "node": "Akcia - skontrolovat",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Zmazat - skontrolovat": {
+    "Akcia - skontrolovat": {
       "main": [
         [
           {
-            "node": "Mozem zmazat?",
+            "node": "Akcia - mozem?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Mozem zmazat?": {
+    "Akcia - mozem?": {
       "main": [
         [
           {
-            "node": "Zmazat - zmazat riadky",
+            "node": "Akcia - zapisat do harku",
             "type": "main",
             "index": 0
           }
@@ -2686,22 +2803,77 @@
         ]
       ]
     },
-    "Zmazat - zmazat riadky": {
+    "Akcia - zapisat do harku": {
       "main": [
         [
           {
-            "node": "Zmazat - odpoved",
+            "node": "Akcia - odpoved",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Zmazat - odpoved": {
+    "Akcia - odpoved": {
       "main": [
         [
           {
             "node": "Odpoved - kam?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripomienky - kazde rano o 7:00": {
+      "main": [
+        [
+          {
+            "node": "Pripomienky - pouzivatelia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripomienky - pouzivatelia": {
+      "main": [
+        [
+          {
+            "node": "Pripomienky - komu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripomienky - komu": {
+      "main": [
+        [
+          {
+            "node": "Pripomienky - nacitat vydavky",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripomienky - nacitat vydavky": {
+      "main": [
+        [
+          {
+            "node": "Pripomienky - pripravit spravu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripomienky - pripravit spravu": {
+      "main": [
+        [
+          {
+            "node": "Pripomienky - poslat na Telegram",
             "type": "main",
             "index": 0
           }

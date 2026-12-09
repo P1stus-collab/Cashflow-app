@@ -4,6 +4,7 @@ import { posliText } from './api';
 import { Karta, PlatbaRiadok } from './Prehlad';
 import { IconCheck } from './icons';
 import ZmazatTlacidlo from './Zmazat';
+import UpravitTlacidlo from './Uprava';
 
 const kluc = (p) => `${p.typ}-${(p.riadky || [p.riadok]).join(',')}`;
 
@@ -47,11 +48,18 @@ export default function Platby({ data, onZapisane }) {
     onZapisane?.();
   };
 
+  const poUprave = (text, err) => {
+    if (err) return onZapisane?.(err);
+    setSprava(text);
+    onZapisane?.();
+  };
+
   const akcie = (p, k, popisTlacidla) => (
     <div className="platba-akcie">
       {popisTlacidla && (stav[k]?.ok
         ? <span className="hotovo"><IconCheck /></span>
         : <button className="maly" disabled={stav[k]?.posiela} onClick={() => potvrd(p, k)}>{stav[k]?.posiela ? '…' : popisTlacidla}</button>)}
+      <UpravitTlacidlo p={p} data={data} onUpravene={poUprave} />
       <ZmazatTlacidlo p={p} harok={p.typ === 'prijem' ? 'prijmy' : 'vydavky'} onZmazane={poZmazani(p)} />
     </div>
   );
@@ -93,7 +101,7 @@ export default function Platby({ data, onZapisane }) {
         </Karta>
       )}
 
-      <p className="popis">„Zaplatené“ / „Prijaté“ označí riadok v hárku ako hotový. Kôš riadok z hárku natrvalo zmaže (pri bločku všetky jeho položky). Staršie mesiace nájdeš v Kategóriách.</p>
+      <p className="popis">„Zaplatené“ / „Prijaté“ označí riadok v hárku ako hotový. Ceruzka záznam upraví (suma, dátum, kategória, účet). Kôš riadok z hárku natrvalo zmaže (pri bločku všetky jeho položky). Staršie mesiace nájdeš v Kategóriách.</p>
     </div>
   );
 }

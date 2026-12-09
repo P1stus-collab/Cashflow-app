@@ -76,3 +76,13 @@ Každý používateľ má vlastnú tabuľku s hárkami (hlavička vždy v 1. ria
 | Dlhy | Názov dlhu, Celková suma, Splatené (vzorec z Výdavkov), Zostáva, Mesačná splátka |
 
 Appka ukazuje vždy aktuálny rok, staršie riadky v hárku ostávajú ako história.
+
+## Ranné pripomienky (Telegram)
+Workflow má vetvu **„Pripomienky – každé ráno o 7:00“**. Pošle na Telegram, čo treba dnes a zajtra zaplatiť a čo je po splatnosti (posledných 30 dní).
+Dostane ju len ten, kto má v tabuľke Používatelia vyplnený `telegram_chat_id`. Čas zmeníš v uzle „Pripomienky - kazde rano o 7:00“.
+
+## Akcie z appky
+- **Zmazať** – kôš pri platbe (Platby, Kategórie, hľadanie).
+- **Upraviť** – ceruzka: popis, suma, dátum, kategória, účet, zaplatené/prijaté.
+- **Rozpočet** – v Kategóriách rozklikni kategóriu → „Mesačný rozpočet“. Zapíše sa do hárku Kategórie.
+Pred každou zmenou workflow overí, že riadok v hárku je stále ten istý (inak nič nezmení).
