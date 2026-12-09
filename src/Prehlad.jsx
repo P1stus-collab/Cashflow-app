@@ -57,7 +57,7 @@ export default function Prehlad({ data, onTab }) {
           <span>Výdavky – {MESIACE[cur - 1]}</span>
           <b>{kc(minute)} <em>/ {kc(pg.ocakavaneSpolu)}</em></b>
           <div className="progres" role="img" aria-label={`Minuté ${Math.round(podiel)} % z očakávaných`}><div style={{ width: `${podiel}%` }} /></div>
-          <small>zaplatené / očakávané spolu</small>
+          <small>zaplatené / očakávané spolu{pg.podlaRozpoctov ? ' (podľa rozpočtov)' : ''}</small>
         </div>
         <div className="kpi">
           <span>Do výplaty</span>

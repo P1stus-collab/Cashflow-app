@@ -23,7 +23,16 @@ export function prognoza(data, horizont = 6, extraMesacne = 0) {
 
   // aktualny mesiac
   const a = mesiacData(cur);
-  const ocakavaneSpolu = Math.max(a.zaplatene + a.vydavkyOcakavane, avgVydavky) + extraMesacne;
+  // odhad podla rozpoctov: kazda kategoria aspon svoj rozpocet (alebo viac, ak sa uz minulo / je naplanovane viac)
+  const rozpocty = data.rozpocty || {};
+  const podlaKat = { ...(tentoMesiac.kategorie || {}) };
+  for (const p of tentoMesiac.cakajuce || []) if (p.typ === 'vydavok') podlaKat[p.kategoria] = (podlaKat[p.kategoria] || 0) + (p.suma || 0);
+  const bezRozpoctu = Object.entries(podlaKat).filter(([k]) => !rozpocty[k]).reduce((s, [, v]) => s + v, 0);
+  const sRozpoctom = Object.entries(rozpocty).reduce((s, [k, r]) => s + Math.max(r, podlaKat[k] || 0), 0);
+  const odhadRozpocty = Object.keys(rozpocty).length ? sRozpoctom + bezRozpoctu : 0;
+  const sumaRozpoctov = Object.values(rozpocty).reduce((s, r) => s + r, 0);
+  const ocakavaneSpolu = Math.max(a.zaplatene + a.vydavkyOcakavane, avgVydavky, odhadRozpocty) + extraMesacne;
+  const podlaRozpoctov = odhadRozpocty > 0 && odhadRozpocty >= Math.max(a.zaplatene + a.vydavkyOcakavane, avgVydavky);
   const zostavaMinut = Math.max(0, ocakavaneSpolu - a.zaplatene);
   const prijmyAktualny = a.prijate + a.prijmyOcakavane;
   let stav = majetokCzk + a.prijmyOcakavane - zostavaMinut;
@@ -46,7 +55,7 @@ export function prognoza(data, horizont = 6, extraMesacne = 0) {
     const x = r === rok ? mesiacData(m) : null;
     const planovane = x ? x.vydavkyOcakavane + x.zaplatene : poslednePlanovane;
     const prijmy = x && x.prijmyOcakavane + x.prijate > 0 ? x.prijmyOcakavane + x.prijate : avgPrijem;
-    const vydavky = Math.max(planovane, avgVydavky) + extraMesacne;
+    const vydavky = Math.max(planovane, avgVydavky, sumaRozpoctov) + extraMesacne;
     stav += prijmy - vydavky;
     riadky.push({ label: MESIACE_SKR[m - 1] + (r !== rok ? ` ${String(r).slice(2)}` : ''), mesiac: m, rok: r,
       prijmy, vydavky, typ: 'odhad', stav, odchylka: sigma * Math.sqrt(i + 0.5) });
@@ -62,5 +71,6 @@ export function prognoza(data, horizont = 6, extraMesacne = 0) {
     avgVydavky,
     zostavaMinut,
     ocakavaneSpolu,
+    podlaRozpoctov,
   };
 }
