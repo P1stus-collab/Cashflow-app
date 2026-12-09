@@ -156,3 +156,35 @@ export function MajetokGraf({ body, vyska = 200 }) {
     </div>
   );
 }
+
+// Kolacovy (prstencovy) graf vydavkov podla kategorii. Klik na vysek vyberie kategoriu.
+export function KolacGraf({ polozky, stred, podStred, vybrana, onVyber, velkost = 280 }) {
+  const [hover, setHover] = useState(null);
+  const spolu = polozky.reduce((s, p) => s + p.suma, 0);
+  const R = 70, O = 2 * Math.PI * R, MEDZERA = polozky.length > 1 ? 2 : 0;
+  let posun = 0;
+  const aktivna = hover ?? vybrana;
+  const akt = polozky.find((p) => p.nazov === aktivna);
+  return (
+    <div className="kolac" style={{ maxWidth: velkost }}>
+      <svg viewBox="0 0 180 180" role="img" aria-label={`Výdavky podľa kategórií: ${polozky.slice(0, 4).map((p) => `${p.nazov} ${Math.round((p.suma / (spolu || 1)) * 100)} %`).join(', ')}`}>
+        <circle cx="90" cy="90" r={R} fill="none" stroke="#EDEEF1" strokeWidth="30" />
+        {spolu > 0 && polozky.map((p) => {
+          const L = (p.suma / spolu) * O;
+          const dl = Math.max(L - MEDZERA, 0.6);
+          const el = (
+            <circle key={p.nazov} cx="90" cy="90" r={R} fill="none" stroke={p.farba} strokeWidth={aktivna === p.nazov ? 36 : 30}
+              strokeDasharray={`${dl} ${O - dl}`} strokeDashoffset={-posun} transform="rotate(-90 90 90)"
+              opacity={aktivna && aktivna !== p.nazov ? 0.35 : 1} className="kolac-vysek"
+              onMouseEnter={() => setHover(p.nazov)} onMouseLeave={() => setHover(null)}
+              onClick={() => onVyber?.(vybrana === p.nazov ? null : p.nazov)} />
+          );
+          posun += L;
+          return el;
+        })}
+        <text x="90" y="88" textAnchor="middle" className="kolac-suma">{akt ? kc(akt.suma) : stred}</text>
+        <text x="90" y="106" textAnchor="middle" className="kolac-pod">{akt ? `${akt.nazov} · ${Math.round((akt.suma / (spolu || 1)) * 100)} %` : podStred}</text>
+      </svg>
+    </div>
+  );
+}

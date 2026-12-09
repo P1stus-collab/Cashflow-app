@@ -11,3 +11,4 @@ export const IconKategorie = () => <svg {...P}><path d="M12 3v9l7.8 4.5" /><circ
 export const IconKos = () => <svg {...P} width={18} height={18}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
 export const IconPero = () => <svg {...P} width={18} height={18}><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg>;
 export const IconLupa = () => <svg {...P} width={18} height={18}><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>;
+export const IconCiele = () => <svg {...P}><path d="M8 3h8v3H8z" /><path d="M8 6C5 7 4 9 4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8c0-2-1-4-4-5" /><path d="M4 14c3-1.5 5 1.5 8 0s5 1.5 8 0" /></svg>;

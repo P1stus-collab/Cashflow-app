@@ -74,6 +74,7 @@ Každý používateľ má vlastnú tabuľku s hárkami (hlavička vždy v 1. ria
 | Účty | Účet, Mena, Počiatočný stav (vypĺňaš ty), Aktuálny stav (vzorec), Aktuálny stav v CZK |
 | Kategórie | Kategória, Typ (Fixné/Variabilné), Mesačný rozpočet |
 | Dlhy | Názov dlhu, Celková suma, Splatené (vzorec z Výdavkov), Zostáva, Mesačná splátka |
+| Ciele | Cieľ, Cieľová suma, Našetrené, Mesačne, Termín, Vzhľad (vypĺňa appka) |
 
 Appka ukazuje vždy aktuálny rok, staršie riadky v hárku ostávajú ako história.
 
@@ -91,3 +92,11 @@ Pred každou zmenou workflow overí, že riadok v hárku je stále ten istý (in
 V appke **Kategórie → Upraviť kategórie** pridáš, premenuješ, zmeníš typ (Fixné/Variabilné) alebo zmažeš kategóriu.
 - Premenovanie sa prepíše aj pri všetkých platbách v hárku Výdavky.
 - AI (bloček aj textové príkazy) berie zoznam kategórií z hárku **Kategórie** – nová kategória sa dá použiť hneď.
+
+## Ciele sporenia (poháre)
+Obrazovka **Ciele** v appke ukladá ciele do hárku **Ciele**. Na zapnutie:
+1. V svojej tabuľke pridaj hárok **Ciele** a do 1. riadku napíš: `Cieľ | Cieľová suma | Našetrené | Mesačne | Termín | Vzhľad`.
+2. Znova naimportuj tento workflow (pribudli uzly „Prehlad - Ciele“, „Ciel - co spravit?“ a „Sheet - Pridat/Upravit/Zmazat ciel“).
+- Ak hárok Ciele chýba, zvyšok appky funguje ďalej, len obrazovka Ciele ukáže tento návod.
+- „Odložiť peniaze“ len zvýši stĺpec **Našetrené**. Presun medzi účtami si zapíš ako doteraz (napr. cez Pridať).
+- Stĺpec **Vzhľad** (tvar pohára, farba, ikona, štítok) zapisuje appka – ručne ho netreba meniť.

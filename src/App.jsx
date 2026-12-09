@@ -7,11 +7,13 @@ import Pridat from './Pridat';
 import Prognoza from './Prognoza';
 import Platby from './Platby';
 import Kategorie from './Kategorie';
-import { IconPrehlad, IconPrognoza, IconPridat, IconPlatby, IconKategorie, IconRefresh } from './icons';
+import Ciele from './Ciele';
+import { IconPrehlad, IconPrognoza, IconPridat, IconPlatby, IconKategorie, IconCiele, IconRefresh } from './icons';
 
 const TABY = [
   { id: 'prehlad', nazov: 'Prehľad', Icon: IconPrehlad },
   { id: 'kategorie', nazov: 'Kategórie', Icon: IconKategorie },
+  { id: 'ciele', nazov: 'Ciele', Icon: IconCiele },
   { id: 'prognoza', nazov: 'Prognóza', Icon: IconPrognoza },
   { id: 'pridat', nazov: 'Pridať', Icon: IconPridat },
   { id: 'platby', nazov: 'Platby', Icon: IconPlatby },
@@ -112,6 +114,8 @@ export default function App() {
           <Prehlad data={data} onTab={setTab} />
         ) : tab === 'kategorie' ? (
           <Kategorie data={data} onZapisane={poZapise} />
+        ) : tab === 'ciele' ? (
+          <Ciele data={data} onZapisane={poZapise} />
         ) : tab === 'prognoza' ? (
           <Prognoza data={data} />
         ) : (

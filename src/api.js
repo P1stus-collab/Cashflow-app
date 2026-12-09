@@ -38,6 +38,7 @@ export const posliText = (text) => call('zaznam', { text });
 export const zmazZaznam = (harok, riadky, popis, kontrolaKat) => call('zaznam', { akcia: 'zmazat', harok, riadky, popis, kontrolaKat });
 export const upravZaznam = (harok, riadky, popis, zmeny, kontrolaKat) => call('zaznam', { akcia: 'upravit', harok, riadky, popis, zmeny, kontrolaKat });
 export const upravKategoriu = (body) => call('zaznam', { akcia: 'kategoria', ...body });
+export const upravCiel = (body) => call('zaznam', { akcia: 'ciel', ...body });
 export const nastavRozpocet = (kategoria, suma) => call('zaznam', { akcia: 'rozpocet', kategoria, suma });
 export const posliBlocek = (image, ucet) => call('zaznam', { image, mimeType: 'image/jpeg', ucet });
 
