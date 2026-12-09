@@ -28,6 +28,7 @@ async function call(path, body = {}) {
     clearToken();
     throw new AuthError(json?.text || 'Prihlásenie vypršalo.');
   }
+  if (res.ok && !json) throw new Error('Server nevrátil odpoveď – v n8n sa spracovanie niekde zastavilo (pozri Executions). Záznam sa pravdepodobne neuložil.');
   if (!res.ok || !json) throw new Error(json?.text || `Server odpovedal chybou ${res.status}.`);
   return json;
 }

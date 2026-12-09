@@ -685,7 +685,9 @@
           "id": "pI757qa8NAyt65Yy",
           "name": "Google Sheets account"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -1139,7 +1141,9 @@
           "id": "pI757qa8NAyt65Yy",
           "name": "Google Sheets account"
         }
-      }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -2337,7 +2341,8 @@
         }
       },
       "id": "73be398d-2d0b-4b3f-a27b-9507ec254c90",
-      "executeOnce": true
+      "executeOnce": true,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
