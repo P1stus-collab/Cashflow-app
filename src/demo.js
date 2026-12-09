@@ -27,7 +27,7 @@ export function demoPrehlad() {
     mesiace,
     tentoMesiac: {
       mesiac: mes,
-      kategorie: { Jedlo: 1860, Tankovanie: 1800, Zábava: 600 },
+      kategorie: { Jedlo: 1860, Tankovanie: 1800, Zábava: 1800 },
       cakajuce: [
         { typ: 'vydavok', datum: d(Math.min(28, dnes.getDate() + 1)), popis: 'Nájom', kategoria: 'Bývanie', suma: 18000, mena: 'CZK' },
         { typ: 'prijem', datum: d(Math.min(28, dnes.getDate() + 6)), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet' },
@@ -35,6 +35,8 @@ export function demoPrehlad() {
         { typ: 'vydavok', datum: d(28), popis: 'Claude', kategoria: 'Predplatné', suma: 1000, mena: 'EUR', sumaPovodna: 40 },
       ],
     },
+    rozpocty: { Jedlo: 6000, Tankovanie: 3000, Zábava: 1500, Bývanie: 18000, Predplatné: 1200 },
+    vydavkyRok: demoVydavky(),
     posledne: [
       { datum: d(Math.max(1, dnes.getDate())), popis: 'BILLA', kategoria: 'Jedlo', zdroj: 'Bloček', suma: 374.1, poloziek: 8 },
       { datum: d(Math.max(1, dnes.getDate() - 1)), popis: 'ORLEN', kategoria: 'Tankovanie', zdroj: 'Tankovanie', suma: 898.9, poloziek: 1 },
@@ -47,4 +49,31 @@ export function demoPrehlad() {
 export function demoZaznam(body) {
   if (body.image) return { ok: true, text: `✅ Zapísané: BILLA — 374.1 CZK (${body.ucet || 'Osobný účet'})\n(ukážka – nič sa naozaj neuložilo)` };
   return { ok: true, text: `✅ Rozumiem: „${body.text}“\n(ukážka – v skutočnej appke to spracuje n8n a zapíše do hárku)` };
+}
+
+function demoVydavky() {
+  const den = dnes.getDate();
+  const r = [];
+  const pridaj = (m, dd, popis, kategoria, typ, suma, zaplatene, extra = {}) =>
+    r.push({ mesiac: m, datum: d(Math.max(1, Math.min(28, dd)), m), popis, kategoria, typ, zdroj: 'Príkaz', ucet: 'Osobný účet', zaplatene, suma, poloziek: 1, mena: 'CZK', ...extra });
+  for (let m = 1; m <= mes; m++) {
+    const teraz = m === mes;
+    pridaj(m, 1, 'Nájom', 'Bývanie', 'Fixné', 18000, !teraz || den > 1);
+    pridaj(m, 28, 'Claude', 'Predplatné', 'Fixné', 1000, !teraz, { mena: 'EUR', sumaPovodna: 40 });
+    pridaj(m, 12, 'Splátka pôžičky', 'Splátka dlhu', 'Fixné', 2500, !teraz || den > 12, { dlh: 'Pôžička' });
+    if (teraz) {
+      pridaj(m, den, 'BILLA', 'Jedlo', 'Variabilné', 374.1, true, { zdroj: 'Bloček', poloziek: 8 });
+      pridaj(m, den - 4, 'Kaufland', 'Jedlo', 'Variabilné', 1485.9, true, { zdroj: 'Bloček', poloziek: 14 });
+      pridaj(m, den - 1, 'ORLEN', 'Tankovanie', 'Variabilné', 898.9, true, { zdroj: 'Tankovanie' });
+      pridaj(m, den - 6, 'Shell', 'Tankovanie', 'Variabilné', 901.1, true, { zdroj: 'Tankovanie' });
+      pridaj(m, den - 2, 'Kino', 'Zábava', 'Variabilné', 600, true);
+      pridaj(m, den - 3, 'Koncert', 'Zábava', 'Variabilné', 1200, true);
+    } else {
+      pridaj(m, 5, 'Lidl', 'Jedlo', 'Variabilné', 2400 + m * 130, true, { zdroj: 'Bloček', poloziek: 11 });
+      pridaj(m, 19, 'Albert', 'Jedlo', 'Variabilné', 2900, true, { zdroj: 'Bloček', poloziek: 17 });
+      pridaj(m, 9, 'OMV', 'Tankovanie', 'Variabilné', 1650, true, { zdroj: 'Tankovanie' });
+      pridaj(m, 15, 'Netflix', 'Predplatné', 'Fixné', 259, true);
+    }
+  }
+  return r;
 }

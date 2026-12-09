@@ -6,10 +6,12 @@ import Prehlad from './Prehlad';
 import Pridat from './Pridat';
 import Prognoza from './Prognoza';
 import Platby from './Platby';
-import { IconPrehlad, IconPrognoza, IconPridat, IconPlatby, IconRefresh } from './icons';
+import Kategorie from './Kategorie';
+import { IconPrehlad, IconPrognoza, IconPridat, IconPlatby, IconKategorie, IconRefresh } from './icons';
 
 const TABY = [
   { id: 'prehlad', nazov: 'Prehľad', Icon: IconPrehlad },
+  { id: 'kategorie', nazov: 'Kategórie', Icon: IconKategorie },
   { id: 'prognoza', nazov: 'Prognóza', Icon: IconPrognoza },
   { id: 'pridat', nazov: 'Pridať', Icon: IconPridat },
   { id: 'platby', nazov: 'Platby', Icon: IconPlatby },
@@ -108,6 +110,8 @@ export default function App() {
           <div className="obsah"><div className="nacitavanie">{nacitava ? 'Načítavam dáta z tvojho hárku…' : 'Dáta sa nepodarilo načítať.'}</div></div>
         ) : tab === 'prehlad' ? (
           <Prehlad data={data} onTab={setTab} />
+        ) : tab === 'kategorie' ? (
+          <Kategorie data={data} />
         ) : tab === 'prognoza' ? (
           <Prognoza data={data} />
         ) : (

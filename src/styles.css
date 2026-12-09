@@ -164,7 +164,7 @@ tr.aktualny td { background: var(--modra-svetla); font-weight: 600; }
   .hlavny { padding: calc(16px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
   .horna-lista strong { font-size: 24px; }
   .horna-akcie .primarne { display: none; }
-  .spodne-menu { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #E1E3E7; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+  .spodne-menu { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #E1E3E7; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
   .spodne-menu a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; font-size: 11px; font-weight: 500; color: var(--text2); text-decoration: none; }
   .spodne-menu a.aktivny { color: var(--modra); font-weight: 700; }
   .kpi-riadok { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -177,3 +177,37 @@ tr.aktualny td { background: var(--modra-svetla); font-weight: 600; }
   .rad { gap: 16px; }
   .obsah { gap: 16px; }
 }
+
+/* kategorie */
+.progres > div.nad { background: var(--vydavok); }
+.kategoria b small { font-weight: 400; color: var(--text3); }
+.mesiac-prepinac { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mesiac-prepinac strong { font-family: 'Space Grotesk', sans-serif; font-size: 22px; text-transform: none; }
+.mesiac-prepinac strong::first-letter { text-transform: uppercase; }
+.mesiac-prepinac .ikona { font-size: 24px; line-height: 1; }
+.suhrn-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.suhrn-3 > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.suhrn-3 b { font-size: 20px; white-space: nowrap; }
+.kat-karta { gap: 0; padding: 0; }
+.kat-karta summary { list-style: none; cursor: pointer; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; border-radius: 16px; }
+.kat-karta summary::-webkit-details-marker { display: none; }
+.kat-karta summary:focus-visible { outline: 2px solid var(--modra); outline-offset: 2px; }
+.kat-hlavicka { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.kat-nazov { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.kat-nazov::before { content: '›'; display: inline-block; color: var(--text3); transition: transform .15s; font-size: 18px; }
+.kat-karta[open] .kat-nazov::before { transform: rotate(90deg); }
+.kat-nazov em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--text2); background: var(--pozadie); border-radius: 99px; padding: 2px 8px; }
+.kat-hlavicka b { white-space: nowrap; }
+.kat-hlavicka small { font-weight: 400; color: var(--text3); }
+.kat-bar { position: relative; display: flex; gap: 2px; height: 10px; border-radius: 5px; background: var(--ciara); }
+.kat-zapl { background: var(--prijem); border-radius: 5px 0 0 5px; }
+.kat-caka { background: repeating-linear-gradient(45deg, #2563EB 0 2px, #BFD0F8 2px 5px); }
+.kat-zapl:only-child, .kat-caka:last-child { border-radius: 0 5px 5px 0; }
+.kat-limit { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--oranzova-text); }
+.kat-pata { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text3); }
+.prekrocene { color: var(--oranzova-text); font-weight: 600; }
+.kat-zoznam { padding: 0 20px 12px; border-top: 1px solid var(--ciara); }
+.kat-suma { align-items: flex-end; }
+.stav-ok { color: #15803D !important; font-weight: 600 !important; }
+.stav-caka { color: var(--oranzova-text) !important; font-weight: 600 !important; }
+@media (max-width: 860px) { .suhrn-3 b { font-size: 16px; } .spodne-menu a { font-size: 10px; } }

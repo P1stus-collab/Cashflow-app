@@ -82,12 +82,12 @@ export default function Prehlad({ data, onTab }) {
       </div>
 
       <div className="rad">
-        <Karta titulok={`Výdavky podľa kategórií – ${MESIACE[cur - 1]}`}>
+        <Karta titulok={`Kategórie – ${MESIACE[cur - 1]}`} akcia={<button className="link" onClick={() => onTab('kategorie')}>Detail →</button>}>
           {kat.length === 0 && <p className="prazdne">Tento mesiac zatiaľ žiadne výdavky.</p>}
           {kat.map(([k, v]) => (
             <div key={k} className="kategoria">
-              <div><span>{k}</span><b>{kc(v)}</b></div>
-              <div className="progres"><div style={{ width: `${(v / katMax) * 100}%` }} /></div>
+              <div><span>{k}</span><b>{kc(v)}{data.rozpocty?.[k] ? <small> / {kc(data.rozpocty[k])}</small> : null}</b></div>
+              <div className="progres"><div className={data.rozpocty?.[k] && v > data.rozpocty[k] ? 'nad' : ''} style={{ width: `${Math.min(100, (v / (data.rozpocty?.[k] || katMax)) * 100)}%` }} /></div>
             </div>
           ))}
         </Karta>
