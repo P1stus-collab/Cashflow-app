@@ -1,0 +1,556 @@
+{
+  "name": "Cashflow - Chatbot",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "2c4cc9e2-79b6-4826-9624-1d634061c9a0",
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Start').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Výdavky"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "52f952d1-bf46-44ad-b275-da6f31673afe",
+      "name": "Nacitat Vydavky",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Start').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Príjmy"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "79f9f68b-e5f7-4d6c-b77a-c7d3d56d0472",
+      "name": "Nacitat Prijmy",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Start').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Účty"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "03030d04-8a16-48a5-afdf-afe195a870f7",
+      "name": "Nacitat Ucty",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Start').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Kategórie"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "22869b19-cbca-4320-83f1-5f3d1cb38850",
+      "name": "Nacitat Kategorie",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Start').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Presuny"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "d85ae37c-6545-4fa4-aeaf-5153b9a49c89",
+      "name": "Nacitat Presuny",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Start').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Ciele"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "2244a61f-2b00-4000-854e-2f17643f1567",
+      "name": "Nacitat Ciele",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Start').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Dlhy"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "6b34d23a-e233-4440-a8ae-0ef6f67d870a",
+      "name": "Nacitat Dlhy",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Z hárkov používateľa poskladá stručný prehľad financií pre AI asistenta (systémová správa).\n// Vstup: uzol \"Start\" (od hlavného workflowu) + hárky načítané uzlami \"Nacitat ...\".\nconst vstup = $('Start').first().json;\n\nconst riadkyZ = (uzol) => {\n  try {\n    return $(uzol).all().map((i) => i.json)\n      .filter((r) => r && !r.error && Object.keys(r).some((k) => k !== 'row_number' && r[k] !== '' && r[k] != null));\n  } catch (e) { return []; }\n};\nconst round2 = (n) => Math.round(n * 100) / 100;\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  if (v == null || v === '') return 0;\n  const n = parseFloat(String(v).replace(/\\s| /g, '').replace(/Kč|€|\\$|£|CZK|EUR|USD|GBP|PLN/gi, '').replace(',', '.'));\n  return isNaN(n) ? 0 : n;\n};\nconst prazdne = (v) => v === '' || v == null;\nconst isTrue = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst parseDate = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000));\n  const s = String(v || '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);\n  return null;\n};\nconst iso = (d) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';\nconst mesKluc = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;\nconst fmt = (n) => Math.round(n).toLocaleString('sk-SK').replace(/ /g, ' ');\nconst menaZ = (v) => String(v || '').trim().toUpperCase() || 'CZK';\n\nconst dnes = new Date();\ndnes.setHours(0, 0, 0, 0);\nconst dnesIso = iso(dnes);\nconst tentoMes = mesKluc(dnes);\n\n// --- účty ---\nconst ucty = riadkyZ('Nacitat Ucty').filter((r) => String(r['Účet'] || '').trim() && String(r['Mena'] || '').trim()).map((r) => {\n  const mena = menaZ(r['Mena']);\n  const suma = round2(num(r['Aktuálny stav']));\n  const czk = !prazdne(r['Aktuálny stav v CZK']) ? round2(num(r['Aktuálny stav v CZK'])) : (mena === 'CZK' ? suma : null);\n  return { nazov: String(r['Účet']).trim(), mena, suma, czk };\n});\nconst kurzy = { CZK: 1 };\nfor (const u of ucty) if (u.mena !== 'CZK' && u.suma && u.czk) kurzy[u.mena] = round2(u.czk / u.suma * 10000) / 10000;\nconst majetok = round2(ucty.reduce((s, u) => s + (u.czk || 0), 0));\n\n// --- výdavky (položky jedného bločku zlúčené) ---\nconst vydavky = [];\nconst skupiny = {};\nfor (const r of riadkyZ('Nacitat Vydavky')) {\n  if (!r['Kategória']) continue;\n  const d = parseDate(r['Dátum']); if (!d) continue;\n  const mena = menaZ(r['Mena platby']);\n  const czk = !prazdne(r['Suma v CZK']) ? num(r['Suma v CZK']) : mena === 'CZK' ? num(r['Suma platby']) : num(r['Suma platby']) * (kurzy[mena] || 0);\n  const zapl = isTrue(r['Zaplatené?']);\n  const key = [iso(d), r['Popis / položky'] || '', r['Kategória'], zapl, mena].join('|');\n  if (!skupiny[key]) {\n    skupiny[key] = { datum: iso(d), d, popis: String(r['Popis / položky'] || r['Kategória']), kategoria: r['Kategória'], ucet: r['Účet'] || '', zaplatene: zapl, czk: 0, povodna: 0, mena, dlh: r['Dlh (ak splátka)'] || '' };\n    vydavky.push(skupiny[key]);\n  }\n  skupiny[key].czk += czk;\n  skupiny[key].povodna += num(r['Suma platby']);\n}\n\n// --- príjmy ---\nconst prijmy = riadkyZ('Nacitat Prijmy').filter((r) => r['Popis / zdroj príjmu'] && !prazdne(r['Suma'])).map((r) => {\n  const d = parseDate(r['Dátum']);\n  const mena = menaZ(r['Mena']);\n  const czk = !prazdne(r['Suma v CZK']) ? num(r['Suma v CZK']) : num(r['Suma']) * (kurzy[mena] || (mena === 'CZK' ? 1 : 0));\n  return { datum: iso(d), d, popis: String(r['Popis / zdroj príjmu']), ucet: r['Účet'] || '', prijate: isTrue(r['Prijaté?']), czk, povodna: num(r['Suma']), mena };\n}).filter((p) => p.d);\n\n// --- presuny ---\nconst presuny = riadkyZ('Nacitat Presuny').map((r) => ({ d: parseDate(r['Dátum']), z: r['Z účtu'], do: r['Do účtu'], suma: num(r['Suma']), mena: menaZ(r['Mena sumy']), vykonane: isTrue(r['Vykonané?']) }))\n  .filter((p) => p.d && p.suma);\n\n// --- kategórie a rozpočty ---\nconst kategorie = riadkyZ('Nacitat Kategorie').filter((r) => String(r['Kategória'] || '').trim())\n  .map((r) => ({ nazov: String(r['Kategória']).trim(), typ: String(r['Typ'] || '').trim(), rozpocet: num(r['Mesačný rozpočet']) }));\n\n// --- ciele a dlhy (hárky nemusia existovať) ---\nconst ciele = riadkyZ('Nacitat Ciele').filter((r) => String(r['Cieľ'] || '').trim())\n  .map((r) => `- ${r['Cieľ']}: našetrené ${fmt(num(r['Našetrené']))} z ${fmt(num(r['Cieľová suma']))} Kč${num(r['Mesačne']) ? `, mesačne ${fmt(num(r['Mesačne']))} Kč` : ''}${r['Termín'] ? `, termín ${r['Termín']}` : ''}`);\nconst dlhy = riadkyZ('Nacitat Dlhy').filter((r) => String(r['Názov dlhu'] || '').trim())\n  .map((r) => `- ${r['Názov dlhu']}: celkom ${fmt(num(r['Celková suma']))} Kč, splatené ${fmt(num(r['Splatené']))} Kč, zostáva ${fmt(num(r['Zostáva']))} Kč${num(r['Mesačná splátka']) ? `, mesačná splátka ${fmt(num(r['Mesačná splátka']))} Kč` : ''}`);\n\n// --- mesačné súčty (posledných 12 mesiacov + tento) ---\nconst od = new Date(dnes.getFullYear(), dnes.getMonth() - 12, 1);\nconst mesiace = {};\nconst m0 = (k) => (mesiace[k] ||= { prijate: 0, prijmyCaka: 0, zaplatene: 0, vydavkyCaka: 0, kat: {} });\nfor (const v of vydavky) {\n  if (v.d < od) continue;\n  const m = m0(mesKluc(v.d));\n  if (v.zaplatene) { m.zaplatene += v.czk; m.kat[v.kategoria] = (m.kat[v.kategoria] || 0) + v.czk; } else m.vydavkyCaka += v.czk;\n}\nfor (const p of prijmy) {\n  if (p.d < od) continue;\n  const m = m0(mesKluc(p.d));\n  if (p.prijate) m.prijate += p.czk; else m.prijmyCaka += p.czk;\n}\nconst mesRiadky = Object.keys(mesiace).sort().filter((k) => k <= `${dnes.getFullYear() + 1}-12`).map((k) => {\n  const m = mesiace[k];\n  const kat = Object.entries(m.kat).sort((a, b) => b[1] - a[1]).map(([n, s]) => `${n} ${fmt(s)}`).join(', ');\n  return `${k}${k === tentoMes ? ' (tento mesiac)' : ''}: príjmy prijaté ${fmt(m.prijate)}, ešte čakajú ${fmt(m.prijmyCaka)} | výdavky zaplatené ${fmt(m.zaplatene)}, ešte čakajú ${fmt(m.vydavkyCaka)}${kat ? ` | podľa kategórií: ${kat}` : ''}`;\n});\n\n// --- rozpočty tento mesiac ---\nconst rozpocty = kategorie.filter((k) => k.rozpocet > 0).map((k) => {\n  const minute = mesiace[tentoMes]?.kat[k.nazov] || 0;\n  return `- ${k.nazov}: minuté ${fmt(minute)} z ${fmt(k.rozpocet)} Kč (${Math.round(minute / k.rozpocet * 100)} %)`;\n});\n\n// --- čo čaká (nezaplatené/neprijaté do 45 dní) a po splatnosti ---\nconst o45 = new Date(dnes); o45.setDate(o45.getDate() + 45);\nconst sumaTxt = (x) => `${fmt(x.czk)} Kč${x.mena !== 'CZK' ? ` (${round2(x.povodna)} ${x.mena})` : ''}`;\nconst caka = [\n  ...vydavky.filter((v) => !v.zaplatene && v.d >= dnes && v.d <= o45).map((v) => ({ d: v.d, t: `${v.datum} výdavok: ${v.popis} [${v.kategoria}] ${sumaTxt(v)}${v.ucet ? `, z účtu ${v.ucet}` : ''}` })),\n  ...prijmy.filter((p) => !p.prijate && p.d >= dnes && p.d <= o45).map((p) => ({ d: p.d, t: `${p.datum} príjem: ${p.popis} ${sumaTxt(p)}${p.ucet ? `, na účet ${p.ucet}` : ''}` })),\n].sort((a, b) => a.d - b.d).map((x) => `- ${x.t}`);\nconst o60 = new Date(dnes); o60.setDate(o60.getDate() - 60);\nconst poSplatnosti = vydavky.filter((v) => !v.zaplatene && v.d < dnes && v.d >= o60).map((v) => `- ${v.datum}: ${v.popis} [${v.kategoria}] ${sumaTxt(v)}`);\n\n// --- pohyby za posledných 90 dní ---\nconst o90 = new Date(dnes); o90.setDate(o90.getDate() - 90);\nconst pohyby = [\n  ...vydavky.filter((v) => v.zaplatene && v.d >= o90 && v.d <= dnes).map((v) => ({ d: v.d, t: `${v.datum} | −${sumaTxt(v)} | ${v.kategoria} | ${v.popis}${v.ucet ? ` | ${v.ucet}` : ''}${v.dlh ? ` | dlh ${v.dlh}` : ''}` })),\n  ...prijmy.filter((p) => p.prijate && p.d >= o90 && p.d <= dnes).map((p) => ({ d: p.d, t: `${p.datum} | +${sumaTxt(p)} | príjem | ${p.popis}${p.ucet ? ` | ${p.ucet}` : ''}` })),\n  ...presuny.filter((p) => p.vykonane && p.d >= o90 && p.d <= dnes).map((p) => ({ d: p.d, t: `${iso(p.d)} | presun ${round2(p.suma)} ${p.mena} | ${p.z} → ${p.do}` })),\n].sort((a, b) => b.d - a.d).slice(0, 250).map((x) => x.t);\n\nconst kurzyTxt = Object.entries(kurzy).filter(([m]) => m !== 'CZK').map(([m, k]) => `1 ${m} ≈ ${k} Kč`).join(', ');\n\nconst prehlad = [\n  `Dnes je ${dnesIso}. Používateľ: ${vstup.meno || 'neznámy'}. Hlavná mena: CZK (Kč).${kurzyTxt ? ` Aktuálne kurzy: ${kurzyTxt}.` : ''}`,\n  '',\n  `## Účty (stav teraz)`,\n  ...ucty.map((u) => `- ${u.nazov}: ${round2(u.suma)} ${u.mena}${u.mena !== 'CZK' && u.czk != null ? ` (≈ ${fmt(u.czk)} Kč)` : ''}`),\n  `Majetok spolu ≈ ${fmt(majetok)} Kč`,\n  '',\n  `## Mesačné súčty v Kč (posledný rok)`,\n  ...(mesRiadky.length ? mesRiadky : ['(žiadne dáta)']),\n  '',\n  `## Rozpočty kategórií – tento mesiac`,\n  ...(rozpocty.length ? rozpocty : ['(žiadne rozpočty nie sú nastavené)']),\n  `Kategórie: ${kategorie.map((k) => `${k.nazov}${k.typ ? ` (${k.typ})` : ''}`).join(', ') || '(neznáme)'}`,\n  '',\n  `## Čaká v najbližších 45 dňoch`,\n  ...(caka.length ? caka : ['(nič)']),\n  '',\n  `## Po splatnosti (nezaplatené, posledných 60 dní)`,\n  ...(poSplatnosti.length ? poSplatnosti : ['(nič)']),\n  '',\n  `## Sporiace ciele`,\n  ...(ciele.length ? ciele : ['(žiadne)']),\n  '',\n  `## Dlhy`,\n  ...(dlhy.length ? dlhy : ['(žiadne)']),\n  '',\n  `## Pohyby za posledných 90 dní (dátum | suma | kategória | popis | účet)`,\n  ...(pohyby.length ? pohyby : ['(žiadne)']),\n].join('\\n');\n\nconst kanal = vstup.zdroj === 'telegram'\n  ? 'Píšeš cez Telegram: odpovedaj ako obyčajný text bez Markdownu (bez **, #, tabuliek). Emoji môžeš použiť striedmo.'\n  : 'Píšeš v appke: môžeš použiť jednoduchý Markdown (**tučné**, odrážky „- “), ale nie tabuľky ani nadpisy.';\n\nconst systemPrompt = `Si „Asistent“ – priateľský finančný pomocník v osobnej appke Cashflow. Rozprávaš sa s používateľom o JEHO financiách na základe dát nižšie (sú z jeho Google tabuľky, aktuálne k dnešku).\n\nPravidlá:\n- Odpovedaj po slovensky (ak používateľ píše iným jazykom, odpovedz jeho jazykom), stručne a vecne – zvyčajne 1 až 6 viet alebo krátky zoznam.\n- Vychádzaj LEN z dát nižšie. Keď niečo v dátach nie je (napr. staršie obdobie ako 1 rok, detail položky), povedz to otvorene a nevymýšľaj čísla.\n- Sumy píš v Kč s medzerami (napr. 12 500 Kč); pri inej mene uveď aj originál (napr. 40 EUR ≈ 978 Kč).\n- Na sčítanie, priemery a percentá použi nástroj kalkulačka, ak počítaš viac ako 2 čísla.\n- Môžeš radiť (kde šetriť, či sa zmestí do rozpočtu, koľko odkladať na cieľ, čo ho čaká), ale nie si licencovaný finančný poradca: pri investíciách, úveroch a daniach daj len všeobecný pohľad a odporuč odborníka.\n- Nič nevieš zapisovať ani meniť. Ak chce používateľ niečo zapísať, povedz mu, nech to napíše ako príkaz${vstup.zdroj === 'telegram' ? ' samostatnou správou' : ' na karte Pridať'} (napr. „kino 350 z cashu“, „dostal som 1000 od Fledy“, „zaplatil som nájom“).\n- ${kanal}\n\n# Dáta používateľa\n${prehlad}`;\n\nreturn [{ json: { otazka: String(vstup.otazka || '').slice(0, 2000), sessionId: String(vstup.sessionId || `chat:${vstup.email || vstup.chatId || 'neznamy'}`), systemPrompt } }];\n"
+      },
+      "id": "271a143f-d343-4818-867b-c677c20163f5",
+      "name": "Pripravit kontext",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.otazka }}",
+        "options": {
+          "systemMessage": "={{ $json.systemPrompt }}",
+          "maxIterations": 6
+        }
+      },
+      "id": "09da4689-e421-448c-a12b-6723bb2c656f",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {
+          "temperature": 0.3,
+          "maxOutputTokens": 2048
+        }
+      },
+      "id": "01cfa6da-5dfa-42c6-8b6c-70018a9e0ecf",
+      "name": "Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1880,
+        540
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OLOzAVV9Dg658qkS",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Pripravit kontext').first().json.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "fce99b47-b728-4959-9537-efd4562e422e",
+      "name": "Pamat rozhovoru",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        2020,
+        540
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "84761d74-0e1f-472c-a2c8-48a54e5e36e2",
+      "name": "Kalkulacka",
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Vrati odpoved asistenta hlavnemu workflowu: { text }\nconst j = $json || {};\nlet text = String(j.output ?? j.text ?? '').trim();\nif (!text) text = j.error ? '⚠️ Asistent teraz neodpovedá (chyba AI). Skús to o chvíľu znova.' : 'Prepáč, na toto teraz neviem odpovedať.';\nreturn [{ json: { text } }];\n"
+      },
+      "id": "4ccc39d6-2ee9-4d5f-b056-e294e5c1de01",
+      "name": "Odpoved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Cashflow – Chatbot (sub-workflow)\nVolá ho hlavný workflow uzlom **Chatbot** (Execute Workflow).\nVstup: `sheetId, meno, email, chatId, zdroj, otazka, sessionId`.\nVýstup: `{ text }`.\nPamäť rozhovoru drží posledných 10 správ na `sessionId` (appka: jeden rozhovor, Telegram: jeden deň).\nModel zmeníš v uzle **Gemini**.",
+        "height": 220,
+        "width": 520
+      },
+      "id": "5ed200ea-1b7d-48b0-a873-18060cc204f8",
+      "name": "Poznamka",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Nacitat Vydavky",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nacitat Vydavky": {
+      "main": [
+        [
+          {
+            "node": "Nacitat Prijmy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nacitat Prijmy": {
+      "main": [
+        [
+          {
+            "node": "Nacitat Ucty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nacitat Ucty": {
+      "main": [
+        [
+          {
+            "node": "Nacitat Kategorie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nacitat Kategorie": {
+      "main": [
+        [
+          {
+            "node": "Nacitat Presuny",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nacitat Presuny": {
+      "main": [
+        [
+          {
+            "node": "Nacitat Ciele",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nacitat Ciele": {
+      "main": [
+        [
+          {
+            "node": "Nacitat Dlhy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nacitat Dlhy": {
+      "main": [
+        [
+          {
+            "node": "Pripravit kontext",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pripravit kontext": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Odpoved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pamat rozhovoru": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kalkulacka": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

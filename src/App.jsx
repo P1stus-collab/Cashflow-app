@@ -8,7 +8,8 @@ import Prognoza from './Prognoza';
 import Platby from './Platby';
 import Kategorie from './Kategorie';
 import Ciele from './Ciele';
-import { IconPrehlad, IconPrognoza, IconPridat, IconPlatby, IconKategorie, IconCiele, IconRefresh } from './icons';
+import Asistent from './Asistent';
+import { IconPrehlad, IconPrognoza, IconPridat, IconPlatby, IconKategorie, IconCiele, IconChat, IconRefresh } from './icons';
 
 const TABY = [
   { id: 'prehlad', nazov: 'Prehľad', Icon: IconPrehlad },
@@ -17,6 +18,8 @@ const TABY = [
   { id: 'prognoza', nazov: 'Prognóza', Icon: IconPrognoza },
   { id: 'pridat', nazov: 'Pridať', Icon: IconPridat },
   { id: 'platby', nazov: 'Platby', Icon: IconPlatby },
+  // na mobile nie je v spodnom menu (je tam už 6 položiek) – otvára sa tlačidlom v hornej lište
+  { id: 'asistent', nazov: 'Asistent', Icon: IconChat, len: 'pc' },
 ];
 
 function tabZAdresy() {
@@ -95,6 +98,9 @@ export default function App() {
             <button className="ikona" onClick={nacitaj} disabled={nacitava} aria-label="Obnoviť dáta" title="Obnoviť dáta">
               <span className={nacitava ? 'tocit' : ''}><IconRefresh /></span>
             </button>
+            {tab !== 'asistent' && (
+              <button className="ikona" onClick={() => setTab('asistent')} aria-label="Asistent – opýtaj sa na financie" title="Asistent – opýtaj sa na financie"><IconChat /></button>
+            )}
             {tab !== 'pridat' && <button className="primarne male" onClick={() => setTab('pridat')}>+ Pridať</button>}
           </div>
         </header>
@@ -108,6 +114,8 @@ export default function App() {
 
         {tab === 'pridat' ? (
           <Pridat data={data} onZapisane={poZapise} />
+        ) : tab === 'asistent' ? (
+          <Asistent onAuthError={poZapise} />
         ) : !data ? (
           <div className="obsah"><div className="nacitavanie">{nacitava ? 'Načítavam dáta z tvojho hárku…' : 'Dáta sa nepodarilo načítať.'}</div></div>
         ) : tab === 'prehlad' ? (
@@ -124,7 +132,7 @@ export default function App() {
       </main>
 
       <nav className="spodne-menu" aria-label="Spodné menu">
-        {TABY.map(({ id, nazov, Icon }) => (
+        {TABY.filter((t) => t.len !== 'pc').map(({ id, nazov, Icon }) => (
           <a key={id} href={`#${id}`} className={tab === id ? 'aktivny' : ''} aria-current={tab === id ? 'page' : undefined}
             onClick={(e) => { e.preventDefault(); setTab(id); }}><Icon />{nazov}</a>
         ))}

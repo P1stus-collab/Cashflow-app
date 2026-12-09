@@ -35,6 +35,7 @@ async function call(path, body = {}) {
 
 export const nacitajPrehlad = () => call('prehlad').then((r) => r.data);
 export const posliText = (text) => call('zaznam', { text });
+export const posliChat = (text, konverzacia) => call('zaznam', { akcia: 'chat', text, konverzacia });
 export const zmazZaznam = (harok, riadky, popis, kontrolaKat) => call('zaznam', { akcia: 'zmazat', harok, riadky, popis, kontrolaKat });
 export const upravZaznam = (harok, riadky, popis, zmeny, kontrolaKat) => call('zaznam', { akcia: 'upravit', harok, riadky, popis, zmeny, kontrolaKat });
 export const upravKategoriu = (body) => call('zaznam', { akcia: 'kategoria', ...body });
