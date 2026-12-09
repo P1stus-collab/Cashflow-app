@@ -62,3 +62,17 @@ Aktuálna verzia je vždy v tomto repozitári: `n8n/Cashflow - Appka + Telegram.
 3. **Publish**.
 
 Hárky si hlavičku hľadajú samé (môže byť nad ňou nadpis). Rozpočty pre obrazovku Kategórie sa berú z hárku **Prehľad**: bunka „Rozpočet“, kategória je bunka vľavo.
+
+## Štruktúra tabuľky (od decembra 2026)
+Každý používateľ má vlastnú tabuľku s hárkami (hlavička vždy v 1. riadku, **bez roka v názve** – nový rok netreba nič zakladať):
+
+| Hárok | Čo v ňom je |
+|---|---|
+| Výdavky | Dátum, Mesiac, Kategória, Popis / položky, Suma platby, Mena platby, Kurz, Suma, Suma v CZK, Účet, Zdroj, Zaplatené?, Poznámka, Dlh (ak splátka), Typ |
+| Príjmy | Dátum, Popis / zdroj príjmu, Suma, Účet, Prijaté?, Poznámka |
+| Presuny | Dátum, Z účtu, Do účtu, Suma, Mena sumy, Kurz, Suma (cez vzorec), Suma Kč, Vykonané?, Poznámka |
+| Účty | Účet, Mena, Počiatočný stav (vypĺňaš ty), Aktuálny stav (vzorec), Aktuálny stav v CZK |
+| Kategórie | Kategória, Typ (Fixné/Variabilné), Mesačný rozpočet |
+| Dlhy | Názov dlhu, Celková suma, Splatené (vzorec z Výdavkov), Zostáva, Mesačná splátka |
+
+Appka ukazuje vždy aktuálny rok, staršie riadky v hárku ostávajú ako história.
