@@ -112,7 +112,7 @@
         }
       },
       "onError": "continueErrorOutput",
-      "maxTries": 3,
+      "maxTries": 2,
       "waitBetweenTries": 2000
     },
     {
@@ -385,7 +385,7 @@
         }
       },
       "onError": "continueErrorOutput",
-      "maxTries": 3,
+      "maxTries": 2,
       "waitBetweenTries": 2000
     },
     {
@@ -3684,9 +3684,9 @@
       "parameters": {
         "modelId": {
           "__rl": true,
-          "value": "models/gemini-2.5-flash",
+          "value": "models/gemini-3.5-flash",
           "mode": "list",
-          "cachedResultName": "models/gemini-2.5-flash"
+          "cachedResultName": "models/gemini-3.5-flash"
         },
         "messages": {
           "values": [
@@ -3735,14 +3735,14 @@
         "operation": "analyze",
         "modelId": {
           "__rl": true,
-          "value": "models/gemini-2.5-flash",
+          "value": "models/gemini-3.5-flash",
           "mode": "list",
-          "cachedResultName": "models/gemini-2.5-flash"
+          "cachedResultName": "models/gemini-3.5-flash"
         },
         "text": "=Si asistent na spracovanie účteniek (bločkov). Z priloženého obrázka bločku vyčítaj údaje a vráť VÝHRADNE jeden platný JSON objekt (žiadny text okolo, žiadne markdown bloky) v tomto presnom tvare:\n\n{\n  \"obchod\": string,\n  \"datum\": string vo formáte YYYY-MM-DD,\n  \"mena\": string (3-písmenový ISO kód meny z bločku, napr. CZK, EUR, USD, PLN, HUF),\n  \"polozky\": [\n    { \"nazov\": string, \"suma\": number, \"kategoria\": string }\n  ]\n}\n\nPre pole \"kategoria\" použi VÝHRADNE jednu z týchto hodnôt, presne takto napísaných (s diakritikou), podľa toho, kam položka najlepšie zapadá:\n\n{{ ($('Pouzivatel + kategorie').first().json.kategorie || []).map(k => k.nazov).join(' | ') }}\n\nVysvetlenie kategórií:\n- \"Jedlo\" — potraviny, nápoje, drogéria/hygiena kúpené v obchode, hotové alebo polohotové jedlá na zohriatie/priamu konzumáciu (napr. Billa, Tesco, Kaufland), aj reštaurácia/bistro/fast food/kaviareň. Ak je bloček z benzínky, ale ide o bežný nákup (jedlo, nápoje, doplnky) a NIE o palivo, patrí sem.\n- \"Tankovanie\" — pohonné hmoty (benzín, nafta a pod.) tankované na benzínke. Toto je bežná, očakávaná kategória — takéto bločky chodia do tohto bota normálne. Ak vieš z bločku vyčítať typ paliva a počet litrov, napíš to do \"nazov\" danej položky presne v tvare \"Typ paliva, X,X l\" (napr. \"Natural 95, 38,2 l\"), inak len stručný popis položky.\n- \"Zábava\" — kino, šport, koníčky, kultúra, voľnočasové aktivity a vstupenky.\n- \"Bývanie\" — domácnosť, vybavenie bytu, energie a podobné výdavky spojené s bývaním, len ak je to z bločku jasné.\n- \"Predplatné\" — softvér/služby predplatného, ak sú platené priamo týmto bločkom.\n- \"Splátka dlhu\" — použi len ak je z bločku jednoznačne vidno, že ide o splátku dlhu (zriedkavé, zvyčajne sa zapisuje ručne).\n- \"Ostatné\" — všetko, čo jednoznačne nezapadá do žiadnej z vyššie uvedených kategórií.\n\nKaždý riadok bločku s vlastnou cenou vráť ako samostatný záznam v poli \"polozky\". Ceny vráť ako čísla s desatinnou bodkou (nie čiarkou).",
         "inputType": "binary",
         "options": {
-          "maxOutputTokens": 1500
+          "maxOutputTokens": 8192
         }
       },
       "name": "AI - precitat blocek (zaloha)",

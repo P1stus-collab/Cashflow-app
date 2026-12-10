@@ -318,14 +318,17 @@
         2000,
         300
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "parameters": {
-        "modelName": "models/gemini-3.1-flash-lite",
+        "modelName": "models/gemini-3.5-flash",
         "options": {
           "temperature": 0.3,
-          "maxOutputTokens": 2048
+          "maxOutputTokens": 4096
         }
       },
       "id": "01cfa6da-5dfa-42c6-8b6c-70018a9e0ecf",
