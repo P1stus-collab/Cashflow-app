@@ -111,7 +111,9 @@
           "name": "Google Gemini(PaLM) Api account"
         }
       },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
@@ -382,7 +384,9 @@
           "name": "Google Gemini(PaLM) Api account"
         }
       },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "parameters": {
@@ -3675,6 +3679,89 @@
         20444,
         13534
       ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Si asistent, ktory spracovava textove prikazy pre osobny cashflow tracker (Telegram bot). Pouzivatel napisal botovi tuto spravu:\n\n\"{{ $('Najst pouzivatela').first().json.text }}\"\n\nDnesny datum: {{ $now.format('yyyy-MM-dd') }} (aktualny mesiac: {{ $now.format('MM') }})\n\nVrat VYHRADNE jeden platny JSON objekt (ziadny text okolo, ziadne markdown bloky) v tomto presnom tvare, so vsetkymi klucmi VZDY pritomnymi (nepouzite vyplc hodnotou null):\n\n{\n  \"intent\": string,\n  \"kategoria\": string alebo null,\n  \"popis\": string alebo null,\n  \"poznamka\": string alebo null,\n  \"suma\": number alebo null,\n  \"mena\": string alebo null,\n  \"ucet\": string alebo null,\n  \"z_uctu\": string alebo null,\n  \"do_uctu\": string alebo null,\n  \"dlh\": string alebo null,\n  \"mesiac\": string alebo null,\n  \"den\": number alebo null\n}\n\nPole \"intent\" musi byt PRESNE jedna z tychto hodnot:\n- \"presun\" - pouzivatel preposlal/previedol peniaze medzi VLASTNYMI uctami (napr. \"previedol som 5000 zo sporiaceho na osobny ucet\"). Vtedy vypln: suma, mena, z_uctu, do_uctu, poznamka. Ucty MUSIA byt presne jedny z (pouzi diakritiku presne takto): {{ $('Pouzivatel + kategorie').first().json.ucty.map(u => '\"' + u + '\"').join(', ') }}.\n- \"oznacit_zaplatene\" - pouzivatel oznamuje, ze uz zaplatil nieco, co je v sheete PRAVIDELNY/PLANOVANY vydavok (napr. \"zaplatil som najom\", \"zaplatil som predplatne Claude\", \"zaplatil som splatku pozicky alebo kreditky\"). NEPOUZIVAJ tento intent pre jednorazove/neplanovane platby (napr. splatka dlhu konkretnej osobe ako Ad'ka/Socko/Zdravko patri do \"novy_vydavok\", lebo tie nemaju v sheete vopred pripraveny riadok). Vtedy vypln: kategoria, mesiac (ak nie je spomenuty iny mesiac, pouzi aktualny), poznamka (klucove slovo na dohladanie, napr. \"najom\" alebo \"Claude\"), pripadne dlh ak ide o pozicku/kreditku.\n- \"novy_vydavok\" - akykolvek iny novy vydavok, ktory pouzivatel oznamuje textom namiesto fotky blocku - typicky splatka dlhu konkretnej osobe (napr. \"splatka dlhu Ad'ka poslane 2000\") alebo iny jednorazovy vydavok. Vtedy vypln: kategoria, popis (strucny, napr. meno osoby/ucel), poznamka, suma, mena, ucet (ak nie je jasne, nechaj null), dlh (len ak kategoria=\"Splatka dlhu\" - meno osoby/dlhu presne tak, ako ho pouzivatel napisal, napr. \"Ad'ka\").\n- \"novy_prijem\" - pouzivatel oznamuje, ze DOSTAL/prijal peniaze (novy jednorazovy prijem, napr. \"dostal som 1000 od Fledy\", \"prisla mi platba 500 v hotovosti\"). Pouzi ho AJ ked pouzivatel oznamuje, ze prisiel hlavny/pravidelny prijem alebo vyplata (napr. \"dostal som prijem\", \"prisla mi vyplata\", \"dostal som vyplatu 49500\") - system si sam najde planovany riadok v harku a oznaci ho ako prijaty. Vtedy vypln: popis (zdroj prijmu, napr. meno osoby/firmy, alebo \"vyplata\" pri mzde, alebo null ak nie je jasny), suma (ak ju napisal, inak null - NEPOUZIVAJ kvoli chybajucej sume intent \"neznamy\"), ucet, mesiac (ak spomenul iny mesiac). Ak sa v sprave spomina \"Fleda\"/\"Fl'eda\" ako zdroj bez dalsieho spresnenia uctu, predpokladaj ucet=\"Cash\" (Fleda plati v hotovosti, v CZK) - inak ak ucet nie je jasny, nechaj ho null.\n- \"naplanuj_vydavky\" - pouzivatel hovori o PRAVIDELNOM/OPAKOVANOM mesacnom vydavku (nove predplatne, najom, poistenie, splatka), ktory sa bude platit KAZDY MESIAC vzdy k rovnakemu dnu, a chce si ho vopred naplanovat/pripravit v sheete na buduce mesiace (Zaplatene=FALSE) - napr. \"vytvor mi na to riadky do konca roka\", \"naplanuj mi vydavky do konca roka\", \"nastav mi to kazdy mesiac\", \"chcem mat ocakavane vydavky\", \"bude ma to stat X kazdy mesiac vzdy k Y\". POUZI TENTO INTENT VZDY, ked pouzivatel spomenie slovo \"naplanovat\"/\"naplanuj\" alebo \"ocakavane vydavky\", alebo ked jasne opisuje pravidelnu mesacnu platbu s konkretnym dnom v mesiaci (aj bez slova \"naplanuj\") - NEPOUZIVAJ v tomto pripade \"novy_vydavok\" (ten je len pre JEDNORAZOVU platbu, ktora sa uz stala prave teraz). Vtedy vypln: kategoria (nikdy null - ak si nie si isty, \"Ostatné\"), popis, suma, mena, ucet (ak nie je jasny, nechaj null), dlh (len pre kategoriu \"Splatka dlhu\"), den (cislo dna v mesiaci 1-31, kedy sa to plati kazdy mesiac - POVINNE, bez neho tento intent nefunguje).\n- \"zoznam_ocakavanych\" - pouzivatel sa PYTA, ake vydavky ho tento (alebo iny) mesiac este cakaju / co mu este zostava zaplatit - je to OTAZKA, nie oznamenie o platbe (napr. \"ake vydavky ma tento mesiac cakaju\", \"co mi este zostava zaplatit\", \"co som este nezaplatil\", \"zobraz mi ocakavane vydavky\"). Vtedy vypln iba: mesiac (ak nie je spomenuty iny mesiac, pouzi aktualny mesiac). Ostatne polia nechaj null.\n- \"otazka\" - pouzivatel sa PYTA na svoje financie alebo chce poradit/pokecat a NEOZNAMUJE novu platbu ani prijem (napr. \"kolko som minul na jedlo tento mesiac?\", \"zmestim sa do rozpoctu?\", \"kolko mi zostane na konci mesiaca?\", \"kde by som mohol setrit?\", \"kedy pride vyplata?\", \"ako na tom som?\", \"dakujem\", \"ahoj\"). Pouzi ho vzdy, ked ide o otazku alebo konverzaciu - OKREM otazky na zoznam este nezaplatenych vydavkov (\"zoznam_ocakavanych\"). Ak si nie si isty, ci je to otazka alebo zapis, a sprava konci otaznikom, zvol \"otazka\" (nic sa nezapise). Ostatne polia nechaj null.\n- \"neznamy\" - nerozumies prikazu alebo chybaju klucove udaje (napr. suma). Ostatne polia nechaj null.\n\nPre pole \"kategoria\" (ak sa pouzije) VYHRADNE jedna z (s diakritikou presne takto): {{ ($('Pouzivatel + kategorie').first().json.kategorie || []).map(k => k.nazov).join(' | ') }}. Mapuj bezne slova na tuto kategoriu aj ked pouzivatel napise ine slovo, napr.: \"najom\"/\"prenajom\"/\"byt\"/\"energie\" -> \"Bývanie\"; \"predplatne\"/\"subscription\" -> \"Predplatné\"; \"pozicka\"/\"uver\"/\"kreditka\"/\"splatka\" -> \"Splátka dlhu\"; ak si vobec nie si isty, pouzi \"Ostatné\" (nikdy nenechavaj kategoriu prazdnu/null, ak vies o com prikaz je).\n\nSumu vrat ako cislo (bodka namiesto ciarky). Menu vrat ako 3-pismenovy ISO kod: \"CZK\" (Kc, korun), \"EUR\" (€, eur), \"USD\" ($, dolarov), \"GBP\" (£), \"PLN\" (zl), \"HUF\" (Ft), \"CHF\" a pod. Ak mena nie je v sprave vyslovene spomenuta, vrat \"mena\": null (system pouzije menu uctu, inak CZK)."
+            }
+          ]
+        },
+        "options": {
+          "maxOutputTokens": 8192
+        }
+      },
+      "name": "AI - parsovat prikaz (zaloha)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        18196,
+        13740
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OLOzAVV9Dg658qkS",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Primárny model zlyhal (napr. 503 preťažený) – vrátime pôvodný obrázok pre záložný model.\nfor (const n of ['App - priprav obrazok', 'Stiahnut foto']) {\n  try {\n    const items = $(n).all();\n    if (items.length) return items.map((i) => ({ json: i.json, binary: i.binary }));\n  } catch (e) {}\n}\nthrow new Error('Obrázok sa nenašiel');"
+      },
+      "name": "AI - obnovit obrazok",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19224,
+        12684
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "=Si asistent na spracovanie účteniek (bločkov). Z priloženého obrázka bločku vyčítaj údaje a vráť VÝHRADNE jeden platný JSON objekt (žiadny text okolo, žiadne markdown bloky) v tomto presnom tvare:\n\n{\n  \"obchod\": string,\n  \"datum\": string vo formáte YYYY-MM-DD,\n  \"mena\": string (3-písmenový ISO kód meny z bločku, napr. CZK, EUR, USD, PLN, HUF),\n  \"polozky\": [\n    { \"nazov\": string, \"suma\": number, \"kategoria\": string }\n  ]\n}\n\nPre pole \"kategoria\" použi VÝHRADNE jednu z týchto hodnôt, presne takto napísaných (s diakritikou), podľa toho, kam položka najlepšie zapadá:\n\n{{ ($('Pouzivatel + kategorie').first().json.kategorie || []).map(k => k.nazov).join(' | ') }}\n\nVysvetlenie kategórií:\n- \"Jedlo\" — potraviny, nápoje, drogéria/hygiena kúpené v obchode, hotové alebo polohotové jedlá na zohriatie/priamu konzumáciu (napr. Billa, Tesco, Kaufland), aj reštaurácia/bistro/fast food/kaviareň. Ak je bloček z benzínky, ale ide o bežný nákup (jedlo, nápoje, doplnky) a NIE o palivo, patrí sem.\n- \"Tankovanie\" — pohonné hmoty (benzín, nafta a pod.) tankované na benzínke. Toto je bežná, očakávaná kategória — takéto bločky chodia do tohto bota normálne. Ak vieš z bločku vyčítať typ paliva a počet litrov, napíš to do \"nazov\" danej položky presne v tvare \"Typ paliva, X,X l\" (napr. \"Natural 95, 38,2 l\"), inak len stručný popis položky.\n- \"Zábava\" — kino, šport, koníčky, kultúra, voľnočasové aktivity a vstupenky.\n- \"Bývanie\" — domácnosť, vybavenie bytu, energie a podobné výdavky spojené s bývaním, len ak je to z bločku jasné.\n- \"Predplatné\" — softvér/služby predplatného, ak sú platené priamo týmto bločkom.\n- \"Splátka dlhu\" — použi len ak je z bločku jednoznačne vidno, že ide o splátku dlhu (zriedkavé, zvyčajne sa zapisuje ručne).\n- \"Ostatné\" — všetko, čo jednoznačne nezapadá do žiadnej z vyššie uvedených kategórií.\n\nKaždý riadok bločku s vlastnou cenou vráť ako samostatný záznam v poli \"polozky\". Ceny vráť ako čísla s desatinnou bodkou (nie čiarkou).",
+        "inputType": "binary",
+        "options": {
+          "maxOutputTokens": 1500
+        }
+      },
+      "name": "AI - precitat blocek (zaloha)",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        19444,
+        12684
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OLOzAVV9Dg658qkS",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
     }
   ],
   "pinData": {},
@@ -3730,7 +3817,7 @@
         ],
         [
           {
-            "node": "Priprav odpoved (chyba AI)",
+            "node": "AI - obnovit obrazok",
             "type": "main",
             "index": 0
           }
@@ -3866,7 +3953,7 @@
         ],
         [
           {
-            "node": "Priprav odpoved (chyba AI)",
+            "node": "AI - parsovat prikaz (zaloha)",
             "type": "main",
             "index": 0
           }
@@ -5191,6 +5278,53 @@
         [
           {
             "node": "Ucet - prepisat Presuny",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - parsovat prikaz (zaloha)": {
+      "main": [
+        [
+          {
+            "node": "Parsovat JSON prikazu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Priprav odpoved (chyba AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - obnovit obrazok": {
+      "main": [
+        [
+          {
+            "node": "AI - precitat blocek (zaloha)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - precitat blocek (zaloha)": {
+      "main": [
+        [
+          {
+            "node": "Parsovat JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Priprav odpoved (chyba AI)",
             "type": "main",
             "index": 0
           }
