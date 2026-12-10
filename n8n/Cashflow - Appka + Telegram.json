@@ -699,7 +699,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -1164,7 +1167,10 @@
         }
       },
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -1721,7 +1727,10 @@
       },
       "id": "bc133d3a-52a3-4128-9083-c8d288726afe",
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -1759,7 +1768,10 @@
       },
       "id": "bb572799-d507-4b05-9c97-4247e614e5ae",
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -1797,82 +1809,37 @@
       },
       "id": "e28c7329-c171-48ed-b63d-5b0f94c21427",
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "Účty"
-        },
-        "options": {
-          "outputFormatting": {
-            "values": {
-              "general": "UNFORMATTED_VALUE",
-              "date": "FORMATTED_STRING"
-            }
-          }
-        }
+        "jsCode": "// Hárok sa už načítal na začiatku ('Sheet - Nacitat ucty') – znovu ho nečítame, aby sme neprekročili limit Google Sheets (60 čítaní/min).\nreturn $('Sheet - Nacitat ucty').all().map((i) => ({ json: i.json }));"
       },
       "name": "Prehlad - Ucty",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         18044,
         14584
       ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
       "id": "17f0c185-6d0c-4190-8293-a5aee90e7285",
-      "executeOnce": true,
       "alwaysOutputData": true
     },
     {
       "parameters": {
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "Kategórie"
-        },
-        "options": {
-          "outputFormatting": {
-            "values": {
-              "general": "UNFORMATTED_VALUE",
-              "date": "FORMATTED_STRING"
-            }
-          }
-        }
+        "jsCode": "// Hárok sa už načítal na začiatku ('Sheet - Nacitat kategorie') – znovu ho nečítame, aby sme neprekročili limit Google Sheets (60 čítaní/min).\nreturn $('Sheet - Nacitat kategorie').all().map((i) => ({ json: i.json }));"
       },
       "name": "Prehlad - Kategorie",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         18264,
         14584
       ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
       "id": "1bf0f15a-2eb3-4194-9129-6c1ca3df5a6f",
-      "executeOnce": true,
       "alwaysOutputData": true
     },
     {
@@ -1911,7 +1878,10 @@
       },
       "id": "7d12848c-6c17-429d-810c-1558307d712a",
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -2126,44 +2096,23 @@
       "id": "4cc398da-19db-4936-b8b0-2f46cd1c37fc",
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "Kategórie"
-        },
-        "options": {
-          "outputFormatting": {
-            "values": {
-              "general": "UNFORMATTED_VALUE",
-              "date": "FORMATTED_STRING"
-            }
-          }
-        }
+        "jsCode": "// Hárok sa už načítal na začiatku ('Sheet - Nacitat kategorie') – znovu ho nečítame, aby sme neprekročili limit Google Sheets (60 čítaní/min).\nreturn $('Sheet - Nacitat kategorie').all().map((i) => ({ json: i.json }));"
       },
       "name": "Akcia - nacitat kategorie",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         17764,
         12674
       ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "pI757qa8NAyt65Yy",
-          "name": "Google Sheets account"
-        }
-      },
       "id": "518dc856-0db4-49bc-850e-dbf843a30abe",
-      "executeOnce": true,
       "alwaysOutputData": true
     },
     {
@@ -2439,7 +2388,10 @@
       },
       "id": "73be398d-2d0b-4b3f-a27b-9507ec254c90",
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -2476,7 +2428,10 @@
         }
       },
       "id": "eb67844a-4e33-45d6-aaff-61fca93ff9ab",
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -2776,7 +2731,10 @@
       "id": "bd4d643d-0170-4e9c-a226-c20fe0902bd4",
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -3042,7 +3000,10 @@
       "id": "1366e722-bc34-482b-9dd2-a76db5456e1f",
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -3240,7 +3201,10 @@
       "id": "d81468d5-5070-4300-920d-f045136f64d8",
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -3355,7 +3319,10 @@
       "id": "2efaeba0-b06d-4cdf-a228-5237f9840f62",
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -3394,7 +3361,10 @@
       "id": "e807b02b-5081-43cc-a97d-fa7fd4bbb23a",
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -3433,7 +3403,10 @@
       "id": "4cdc9b10-6461-49f0-903a-0e8706655e1e",
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
