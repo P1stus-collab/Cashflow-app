@@ -53,7 +53,14 @@ Súbor **Cashflow – Používatelia** v tvojom Drive:
 * `POST https://mojeautomatizace.eu/webhook/cashflow/prehlad`
   telo: `{ "idToken": "..." }` → vráti účty, mesačné súčty, čakajúce platby a posledné pohyby.
 
-Odpoveď vždy: `{ "ok": true/false, "text": "…správa ako od bota…", "data": {…} }`.
+Odpoveď vždy: `{ "ok": true/false, "text": "…správa ako od bota…", "data": {…}, "session": { "token": "…", "exp": … } }`.
+
+### Dlhé prihlásenie (session)
+Google ID token platí len 1 hodinu. Uzol **Normalizovat vstup (App)** po overení Googlom vydá vlastný token appky
+(`session`, podpísaný HMAC-SHA256, platí 90 dní a pri každom volaní sa obnoví). Appka ho posiela namiesto `idToken`.
+* Tajný kľúč je v tom uzle v `SESSION_SECRET`. V repozitári je len zástupný text – **po importe sem vlož náhodný reťazec
+  (aspoň 32 znakov)**, inak sa appka odhlási po 1 hodine ako predtým.
+* Zmena `SESSION_SECRET` okamžite odhlási všetky zariadenia (napr. pri strate mobilu).
 
 ## Aktualizácia workflowu
 Aktuálna verzia je vždy v tomto repozitári: `n8n/Cashflow - Appka + Telegram.json`.

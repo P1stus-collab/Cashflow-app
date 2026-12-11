@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getToken, logout } from './auth';
+import { getToken, logout, ulozeneData, ulozData } from './auth';
 import { DEMO, nacitajPrehlad } from './api';
 import Login from './Login';
 import Prehlad from './Prehlad';
@@ -27,10 +27,19 @@ function tabZAdresy() {
   return TABY.some((x) => x.id === t) ? t : 'prehlad';
 }
 
+function kedy(cas) {
+  const d = new Date(cas);
+  const dnes = new Date().toDateString() === d.toDateString();
+  return dnes ? `dnes o ${d.toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' })}`
+    : d.toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
 export default function App() {
   const [user, setUser] = useState(() => (DEMO ? { name: 'Demo', email: 'ukážka' } : getToken()));
   const [tab, setTabState] = useState(tabZAdresy);
-  const [data, setData] = useState(null);
+  // posledne ulozene data ukazeme hned, cerstve sa donacitaju na pozadi
+  const [ulozene, setUlozene] = useState(() => (DEMO || !user ? null : ulozeneData(user.email)));
+  const [data, setData] = useState(() => ulozene?.data ?? null);
   const [chyba, setChyba] = useState(null);
   const [nacitava, setNacitava] = useState(false);
   const [loginSprava, setLoginSprava] = useState(null);
@@ -46,6 +55,7 @@ export default function App() {
     logout();
     setUser(null);
     setData(null);
+    setUlozene(null);
     setLoginSprava(typeof sprava === 'string' ? sprava : null);
   }, []);
 
@@ -53,14 +63,16 @@ export default function App() {
     setNacitava(true);
     setChyba(null);
     try {
-      setData(await nacitajPrehlad());
+      const d = await nacitajPrehlad();
+      setData(d);
+      if (!DEMO && user?.email) { ulozData(user.email, d); setUlozene({ cas: Date.now() }); }
     } catch (err) {
       if (err.name === 'AuthError') odhlasit('Prihlásenie vypršalo, prihlás sa prosím znova.');
       else setChyba(err.message);
     } finally {
       setNacitava(false);
     }
-  }, [odhlasit]);
+  }, [odhlasit, user?.email]);
 
   useEffect(() => { if (user) nacitaj(); }, [user, nacitaj]);
 
@@ -69,7 +81,7 @@ export default function App() {
     nacitaj();
   }, [nacitaj, odhlasit]);
 
-  if (!user) return <Login onLogin={(u) => { setLoginSprava(null); setUser(u); }} sprava={loginSprava} />;
+  if (!user) return <Login onLogin={(u) => { setLoginSprava(null); const z = ulozeneData(u.email); setUlozene(z); setData(z?.data ?? null); setUser(u); }} sprava={loginSprava} />;
 
   return (
     <div className="appka">
@@ -107,7 +119,7 @@ export default function App() {
 
         {chyba && (
           <div className="chyba-banner" role="alert">
-            <span>{chyba}</span>
+            <span>{chyba}{data && ulozene && <> Zobrazujem uložené dáta ({kedy(ulozene.cas)}).</>}</span>
             <button className="maly" onClick={nacitaj}>Skúsiť znova</button>
           </div>
         )}
