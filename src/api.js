@@ -1,4 +1,4 @@
-import { getToken, clearToken } from './auth';
+import { getToken, clearToken, saveSession } from './auth';
 import { demoPrehlad, demoZaznam } from './demo';
 
 export const DEMO = new URLSearchParams(location.search).has('demo');
@@ -17,7 +17,7 @@ async function call(path, body = {}) {
     res = await fetch(`/api/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken: token.raw, ...body }),
+      body: JSON.stringify({ ...(token.raw ? { idToken: token.raw } : {}), ...(token.session ? { session: token.session } : {}), ...body }),
     });
   } catch {
     throw new Error('Nepodarilo sa spojiť so serverom. Skontroluj internet.');
@@ -28,6 +28,7 @@ async function call(path, body = {}) {
     clearToken();
     throw new AuthError(json?.text || 'Prihlásenie vypršalo.');
   }
+  if (json?.session) saveSession(json.session);
   if (res.ok && !json) throw new Error('Server nevrátil odpoveď – v n8n sa spracovanie niekde zastavilo (pozri Executions). Záznam sa pravdepodobne neuložil.');
   if (!res.ok || !json) throw new Error(json?.text || `Server odpovedal chybou ${res.status}.`);
   return json;
