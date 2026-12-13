@@ -127,7 +127,7 @@ export default function App() {
         {tab === 'pridat' ? (
           <Pridat data={data} onZapisane={poZapise} />
         ) : tab === 'asistent' ? (
-          <Asistent onAuthError={poZapise} />
+          <Asistent onAuthError={poZapise} onZapisane={poZapise} />
         ) : !data ? (
           <div className="obsah"><div className="nacitavanie">{nacitava ? 'Načítavam dáta z tvojho hárku…' : 'Dáta sa nepodarilo načítať.'}</div></div>
         ) : tab === 'prehlad' ? (

@@ -43,7 +43,7 @@ function Text({ text }) {
     : <p key={i}>{tucne(b.r)}</p>));
 }
 
-export default function Asistent({ onAuthError }) {
+export default function Asistent({ onAuthError, onZapisane }) {
   const [rozhovor, setRozhovor] = useState(nacitajRozhovor);
   const [text, setText] = useState('');
   const [posiela, setPosiela] = useState(false);
@@ -63,6 +63,7 @@ export default function Asistent({ onAuthError }) {
     try {
       const r = await posliChat(q, rozhovor.id);
       setRozhovor((x) => ({ ...x, spravy: [...x.spravy, { text: r.text, chyba: !r.ok }] }));
+      if (r.ok && /^\s*✅/.test(r.text || '')) onZapisane?.();
     } catch (err) {
       setRozhovor((x) => ({ ...x, spravy: [...x.spravy, { text: err.message, chyba: true }] }));
       if (err.name === 'AuthError') onAuthError?.(err);
@@ -82,7 +83,7 @@ export default function Asistent({ onAuthError }) {
         </div>
         {prazdny && (
           <div className="chat-uvod">
-            <p>Opýtaj sa ma na svoje financie. Odpovedám z tvojej tabuľky – príjmy, výdavky, účty, rozpočty, ciele aj to, čo ťa čaká. Nič nezapisujem, na zápis slúži karta <b>Pridať</b>.</p>
+            <p>Opýtaj sa ma na svoje financie. Odpovedám z tvojej tabuľky – príjmy, výdavky, účty, rozpočty, ciele aj to, čo ťa čaká. Viem aj zapisovať – napíš napr. <i>„káva 80, obed 250, benzín 1200“</i> a každú položku zapíšem zvlášť. Ak nenapíšeš, z ktorého účtu si platil, opýtam sa.</p>
             <div className="priklady">
               {OTAZKY.map((o) => <button key={o} className="chip" onClick={() => posli(o)}>{o}</button>)}
             </div>
@@ -96,7 +97,7 @@ export default function Asistent({ onAuthError }) {
           <div ref={koniec} />
         </div>
         <form className="chat-vstup" onSubmit={(e) => { e.preventDefault(); posli(text); }}>
-          <textarea rows={1} value={text} placeholder="Napíš otázku…" aria-label="Otázka pre asistenta"
+          <textarea rows={1} value={text} placeholder="Napíš otázku alebo výdavky…" aria-label="Otázka pre asistenta"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); posli(text); } }} />
           <button className="primarne" type="submit" disabled={!text.trim() || posiela} aria-label="Odoslať"><IconSend /></button>

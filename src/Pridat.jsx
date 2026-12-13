@@ -90,7 +90,7 @@ export default function Pridat({ data, onZapisane }) {
         <Karta>
           <label className="pole">
             Napíš, čo sa stalo – rovnako ako botovi
-            <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="napr. zaplatil som nájom"
+            <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="napr. zaplatil som nájom, alebo káva 80, obed 250 z cashu"
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && text.trim()) { e.preventDefault(); odoslat({ text: text.trim() }); } }} />
           </label>
           <div className="priklady">
