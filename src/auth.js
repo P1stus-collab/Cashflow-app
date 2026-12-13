@@ -1,7 +1,10 @@
 // Prihlasenie: Google ID token (JWT) plati len 1 hodinu. Pri prvom volani ho n8n overi
 // a vrati vlastny "session" token appky na 90 dni, ktory sa pri kazdom volani obnovi.
 // Takze kto appku aspon raz za 90 dni otvori, ostane prihlaseny.
+// Session je v samostatnom kluci: staršia verzia appky (napr. stará karta v Chrome, ktorú
+// mobil len "uspal") pri vyprsani Google tokenu maze 'cashflow.token' – session tym neprisla.
 const KEY = 'cashflow.token';
+const SESSION_KEY = 'cashflow.session';
 const DATA_KEY = 'cashflow.data';
 
 function decodeJwt(jwt) {
@@ -10,44 +13,51 @@ function decodeJwt(jwt) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-function citaj() {
-  try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
+function citaj(k) {
+  try { return JSON.parse(localStorage.getItem(k)); } catch { return null; }
 }
-function zapis(t) {
-  try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* sukromny rezim */ }
+function zapis(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sukromny rezim */ }
 }
 
 export function saveToken(raw) {
   const p = decodeJwt(raw);
-  const stary = citaj();
   const t = { raw, email: p.email, name: p.given_name || p.name, picture: p.picture, exp: p.exp };
-  // ak sa prihlasuje ten isty clovek, starsiu session nechame (n8n aj tak vrati novu)
-  if (stary?.session && stary.email === p.email) Object.assign(t, { session: stary.session, sessionExp: stary.sessionExp });
-  zapis(t);
-  return t;
+  zapis(KEY, t);
+  // session ineho cloveka zahodime
+  const s = citaj(SESSION_KEY);
+  if (s && s.email !== p.email) try { localStorage.removeItem(SESSION_KEY); } catch {}
+  return getToken() || t;
 }
 
-// n8n poslalo novu (obnovenu) session – ulozime ju k prihlasenemu pouzivatelovi
+// n8n poslalo novu (obnovenu) session – ulozime ju aj s menom, aby stacila sama
 export function saveSession(session) {
-  const t = citaj();
-  if (!t || !session?.token) return;
-  zapis({ ...t, session: session.token, sessionExp: session.exp });
+  if (!session?.token) return;
+  const t = getToken();
+  if (!t) return;
+  zapis(SESSION_KEY, { token: session.token, exp: session.exp, email: t.email, name: t.name, picture: t.picture });
 }
 
 const platny = (exp) => Number(exp) * 1000 > Date.now() + 30_000;
 
 // Prihlaseny pouzivatel, ak ma platny Google token alebo platnu session. Inak null.
 export function getToken() {
-  const t = citaj();
-  if (!t) return null;
-  const google = platny(t.exp);
-  const session = t.session && platny(t.sessionExp);
-  if (!google && !session) return null;
-  return { ...t, raw: google ? t.raw : null, session: session ? t.session : null };
+  const g = citaj(KEY);
+  const s = citaj(SESSION_KEY);
+  const google = g && platny(g.exp) ? g : null;
+  const session = s && s.token && platny(s.exp) && (!google || google.email === s.email) ? s : null;
+  // starsia verzia (PR #5) mala session priamo v 'cashflow.token'
+  const stara = !session && g?.session && platny(g.sessionExp) && (!google || google.email === g.email)
+    ? { token: g.session, exp: g.sessionExp, email: g.email, name: g.name, picture: g.picture } : null;
+  const ses = session || stara;
+  if (stara) zapis(SESSION_KEY, stara);
+  if (!google && !ses) return null;
+  const kto = google || ses;
+  return { email: kto.email, name: kto.name, picture: kto.picture, raw: google ? google.raw : null, session: ses ? ses.token : null };
 }
 
 export function clearToken() {
-  try { localStorage.removeItem(KEY); } catch {}
+  try { localStorage.removeItem(KEY); localStorage.removeItem(SESSION_KEY); } catch {}
 }
 
 // ---- posledne nacitane data (aby appka hned nieco ukazala aj bez internetu) ----
