@@ -83,7 +83,7 @@ export default function Asistent({ onAuthError, onZapisane }) {
         </div>
         {prazdny && (
           <div className="chat-uvod">
-            <p>Opýtaj sa ma na svoje financie. Odpovedám z tvojej tabuľky – príjmy, výdavky, účty, rozpočty, ciele aj to, čo ťa čaká. Viem aj zapisovať – napíš napr. <i>„káva 80, obed 250, benzín 1200“</i> a každú položku zapíšem zvlášť. Ak nenapíšeš, z ktorého účtu si platil, opýtam sa.</p>
+            <p>Opýtaj sa ma na svoje financie. Odpovedám z tvojej tabuľky – príjmy, výdavky, účty, rozpočty, ciele aj to, čo ťa čaká. Viem aj zapisovať – napíš napr. <i>„káva 80, obed 250, benzín 1200“</i> a každú položku zapíšem zvlášť. Rozumiem aj <i>„včera obed 200 z cashu a previedol som 500 zo sporiaceho“</i>. Ak nenapíšeš, z ktorého účtu si platil, opýtam sa.</p>
             <div className="priklady">
               {OTAZKY.map((o) => <button key={o} className="chip" onClick={() => posli(o)}>{o}</button>)}
             </div>
