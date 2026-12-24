@@ -3,7 +3,7 @@ import { upravZaznam } from './api';
 import { IconPero } from './icons';
 import { jeCudziaMena, znakMeny } from './format';
 
-const PREDVOLENE_KATEGORIE = ['Jedlo', 'Tankovanie', 'Bývanie', 'Splátka dlhu', 'Predplatné', 'Zábava', 'Ostatné'];
+const PREDVOLENE_KATEGORIE = ['Jedlo', 'Tankovanie', 'Bývanie', 'Doprava', 'Splátky', 'Predplatné', 'Zábava', 'Ostatné'];
 
 // Tlacidlo + dialog na upravu zaznamu (vydavok alebo prijem) priamo v harku.
 export default function UpravitTlacidlo({ p, data, onUpravene }) {

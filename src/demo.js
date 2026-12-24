@@ -32,13 +32,13 @@ export function demoPrehlad() {
       cakajuce: [
         { typ: 'vydavok', datum: d(Math.min(28, dnes.getDate() + 1)), popis: 'Nájom', kategoria: 'Bývanie', suma: 18000, mena: 'CZK', riadok: 40 },
         { typ: 'prijem', datum: d(Math.min(28, dnes.getDate() + 6)), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', riadok: 8 },
-        { typ: 'vydavok', datum: d(Math.min(28, dnes.getDate() + 11)), popis: 'Splátka pôžičky', kategoria: 'Splátka dlhu', suma: 2500, mena: 'CZK', dlh: 'Pôžička' },
+        { typ: 'vydavok', datum: d(Math.min(28, dnes.getDate() + 11)), popis: 'Splátka pôžičky', kategoria: 'Splátky', suma: 2500, mena: 'CZK', dlh: 'Pôžička' },
         { typ: 'vydavok', datum: d(28), popis: 'Claude', kategoria: 'Predplatné', suma: 1000, mena: 'EUR', sumaPovodna: 40 },
       ],
     },
     rozpocty: { Jedlo: 6000, Tankovanie: 3000, Zábava: 1500, Bývanie: 18000, Predplatné: 1200 },
-    zoznamKategorii: ['Jedlo', 'Tankovanie', 'Bývanie', 'Splátka dlhu', 'Predplatné', 'Zábava', 'Ostatné'],
-    kategorieInfo: [['Jedlo', 'Variabilné'], ['Tankovanie', 'Variabilné'], ['Bývanie', 'Fixné'], ['Splátka dlhu', 'Fixné'], ['Predplatné', 'Fixné'], ['Zábava', 'Variabilné'], ['Ostatné', 'Variabilné']].map(([nazov, typ]) => ({ nazov, typ })),
+    zoznamKategorii: ['Jedlo', 'Tankovanie', 'Bývanie', 'Doprava', 'Splátky', 'Predplatné', 'Zábava', 'Ostatné'],
+    kategorieInfo: [['Jedlo', 'Variabilné'], ['Tankovanie', 'Variabilné'], ['Bývanie', 'Fixné'], ['Doprava', 'Variabilné'], ['Splátky', 'Fixné'], ['Predplatné', 'Fixné'], ['Zábava', 'Variabilné'], ['Ostatné', 'Variabilné']].map(([nazov, typ]) => ({ nazov, typ })),
     vydavkyRok: demoVydavky(),
     ciele: demoCiele,
     prijmyRok: [{ mesiac: mes, datum: d(1), popis: 'Fleda', suma: 1000, ucet: 'Cash', prijate: true, riadok: 9 }, { mesiac: mes, datum: d(15), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', prijate: false, riadok: 8 }],
@@ -89,7 +89,7 @@ function demoVydavky() {
     const teraz = m === mes;
     pridaj(m, 1, 'Nájom', 'Bývanie', 'Fixné', 18000, !teraz || den > 1);
     pridaj(m, 28, 'Claude', 'Predplatné', 'Fixné', 1000, !teraz, { mena: 'EUR', sumaPovodna: 40 });
-    pridaj(m, 12, 'Splátka pôžičky', 'Splátka dlhu', 'Fixné', 2500, !teraz || den > 12, { dlh: 'Pôžička' });
+    pridaj(m, 12, 'Splátka pôžičky', 'Splátky', 'Fixné', 2500, !teraz || den > 12, { dlh: 'Pôžička' });
     if (teraz) {
       pridaj(m, den, 'BILLA', 'Jedlo', 'Variabilné', 374.1, true, { zdroj: 'Bloček', poloziek: 8 });
       pridaj(m, den - 4, 'Kaufland', 'Jedlo', 'Variabilné', 1485.9, true, { zdroj: 'Bloček', poloziek: 14 });
