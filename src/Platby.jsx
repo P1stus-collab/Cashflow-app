@@ -5,10 +5,11 @@ import { Karta, PlatbaRiadok } from './Prehlad';
 import { IconCheck } from './icons';
 import ZmazatTlacidlo from './Zmazat';
 import UpravitTlacidlo from './Uprava';
+import Kalendar from './Kalendar';
 
 const kluc = (p) => `${p.typ}-${(p.riadky || [p.riadok]).join(',')}`;
 
-export default function Platby({ data, onZapisane }) {
+export default function Platby({ data, kalendar, onTab, onZapisane }) {
   const [stav, setStav] = useState({});
   const [zmazane, setZmazane] = useState(new Set());
   // po obnoveni dat sa cisla riadkov posunu -> skryvanie zmazanych uz netreba
@@ -74,8 +75,17 @@ export default function Platby({ data, onZapisane }) {
     );
   };
 
+  const prepinac = (
+    <div className="segment kp-prepinac" role="group" aria-label="Zobrazenie platieb">
+      <button aria-pressed={!kalendar} onClick={() => onTab('platby')}>Tento mesiac</button>
+      <button aria-pressed={!!kalendar} onClick={() => onTab('kalendar')}>Kalendár</button>
+    </div>
+  );
+  if (kalendar) return <div className="obsah">{prepinac}<Kalendar data={data} onZapisane={onZapisane} /></div>;
+
   return (
     <div className="obsah uzke">
+      {prepinac}
       <div className="suhrn-tmavy">
         <span>Ešte odíde – {MESIACE[cur - 1]}</span>
         <b>{kc(spolu)}</b>

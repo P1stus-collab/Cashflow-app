@@ -76,7 +76,7 @@ export default function Prehlad({ data, onTab, onZapisane }) {
             <div><span>Majetok o 3 mesiace</span><b>{kc(pg.koniec)}</b></div>
           </div>
         </Karta>
-        <Karta titulok="Čaká ťa tento mesiac" akcia={<button className="link" onClick={() => onTab('platby')}>Všetko →</button>}>
+        <Karta titulok="Čaká ťa tento mesiac" akcia={<button className="link" onClick={() => onTab('kalendar')}>Kalendár →</button>}>
           {data.tentoMesiac.cakajuce.length === 0 && <p className="prazdne">Všetko zaplatené 🎉</p>}
           {data.tentoMesiac.cakajuce.slice(0, 5).map((p, i) => <PlatbaRiadok key={i} p={p} />)}
         </Karta>

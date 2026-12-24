@@ -47,6 +47,7 @@ export function demoPrehlad() {
     ]).flat(),
     majetokHistoria: [5, 4, 3, 2, 1].filter((i) => mes - i >= 1).map((i) => ({ datum: d(28, mes - i), majetok: 236700 - i * 14000 + (i % 2) * 5000 })),
     prijmyRok: demoPrijmy(),
+    planovane: demoPlan,
     posledne: [
       { datum: d(Math.max(1, dnes.getDate())), popis: 'BILLA', kategoria: 'Jedlo', zdroj: 'Bloček', suma: 374.1, poloziek: 8 },
       { datum: d(Math.max(1, dnes.getDate() - 1)), popis: 'ORLEN', kategoria: 'Tankovanie', zdroj: 'Tankovanie', suma: 898.9, poloziek: 1 },
@@ -55,6 +56,21 @@ export function demoPrehlad() {
     ],
   };
 }
+
+// naplanovane platby na rok dopredu (ako riadky v harku)
+let demoRiadok = 500;
+const demoSeria = (typ, popis, kategoria, den, suma, extra = {}) => Array.from({ length: 12 }, (_, i) => {
+  const x = new Date(rok, mes - 1 + i + (den < dnes.getDate() ? 1 : 0), den);
+  const n = demoRiadok++;
+  return { typ, popis, kategoria, datum: `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(den).padStart(2, '0')}`, suma, sumaPovodna: suma, mena: 'CZK', ucet: 'Osobný účet', opakovanie: null, riadok: n, riadky: [n], ...extra };
+});
+const demoPlan = [
+  ...demoSeria('vydavok', 'Nájom', 'Bývanie', 20, 18000),
+  ...demoSeria('vydavok', 'Claude', 'Predplatné', 28, 1000, { mena: 'EUR', sumaPovodna: 40 }),
+  ...demoSeria('vydavok', 'Spotify', 'Predplatné', 17, 169).slice(0, 2),
+  ...demoSeria('vydavok', 'Splátka pôžičky', 'Splátky', 12, 2500),
+  ...demoSeria('prijem', 'Hlavný príjem – práca', null, 15, 48000),
+];
 
 const demoCiele = [
   { nazov: 'Dovolenka – leto', ciel: 25000, nasetrene: 18000, mesacne: 2000, termin: `${rok + 1}-06`, vzhlad: { tvar: 'klasicky', farba: '#0F8A7E', ikona: 'lietadlo', stitok: '', hladina: 'vlny', ukaz: 'percenta' }, riadok: 2 },
@@ -76,6 +92,14 @@ export function demoZaznam(body) {
     return { ok: true, text: `✅ Cieľ ${c.nazov || c.povodny}: ${t} (ukážka – uloží sa len do obnovenia stránky)` };
   }
   if (body.akcia === 'kategoria') return { ok: true, text: `✅ ${body.op === 'pridat' ? 'Pridaná' : body.op === 'zmazat' ? 'Zmazaná' : 'Upravená'} kategória ${body.novy || body.kategoria} (ukážka)` };
+  if (body.akcia === 'upravit' && body.op === 'naplanovat') {
+    const z = body.zmeny;
+    for (const datum of z.datumy) {
+      const n = demoRiadok++;
+      demoPlan.push({ typ: body.harok === 'prijmy' ? 'prijem' : 'vydavok', popis: body.popis, kategoria: z.kategoria, datum, suma: Math.round(z.suma * (z.kurz || 1)), sumaPovodna: z.suma, mena: z.mena, ucet: z.ucet, opakovanie: z.opakovanie, riadok: n, riadky: [n] });
+    }
+    return { ok: true, text: `🗓️ Naplánované: ${body.popis} (ukážka – uloží sa len do obnovenia stránky)` };
+  }
   if (body.akcia === 'upravit') return { ok: true, text: `✏️ Upravené: ${body.popis} (ukážka – nič sa naozaj nezmenilo)` };
   if (body.akcia === 'rozpocet') return { ok: true, text: `✅ Rozpočet ${body.kategoria}: ${body.suma} Kč (ukážka)` };
   if (body.akcia === 'zmazat') return { ok: true, text: `🗑️ Zmazané: ${body.popis} (ukážka – nič sa naozaj nezmazalo)` };

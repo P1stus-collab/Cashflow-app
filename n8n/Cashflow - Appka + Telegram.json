@@ -1572,7 +1572,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Text odpovede pre appku po uspesnej akcii\nconst a = $('Najst pouzivatela').first().json.riadkyAkcia || {};\nconst n = (a.riadky || []).length;\nlet text = 'Hotovo.';\nif (a.typ === 'zmazat') text = `🗑️ Zmazané: ${a.popis || 'záznam'}${n > 1 ? ` (${n} ${n < 5 ? 'riadky' : 'riadkov'})` : ''}.`;\nif (a.typ === 'upravit') text = `✏️ Upravené: ${(a.zmeny && a.zmeny.popis) || a.popis || 'záznam'}.`;\nif (a.typ === 'rozpocet') text = a.suma === '' || a.suma == null ? `Rozpočet pre ${a.kategoria} zrušený.` : `✅ Rozpočet ${a.kategoria}: ${a.suma} Kč mesačne.`;\nif (a.typ === 'kategoria') {\n  if (a.op === 'pridat') text = `✅ Kategória „${a.novy}“ pridaná.`;\n  if (a.op === 'zmazat') text = `🗑️ Kategória „${a.kategoria}“ zmazaná. Staršie platby si ponechajú pôvodný názov.`;\n  if (a.op === 'upravit') text = a.novy && a.novy !== a.kategoria ? `✏️ Kategória „${a.kategoria}“ premenovaná na „${a.novy}“ (aj pri všetkých platbách).` : `✏️ Kategória „${a.kategoria}“ upravená.`;\n}\nif (a.typ === 'ciel') {\n  const x = a.ciel || {};\n  const meno = x.povodny || x.nazov;\n  if (a.op === 'pridat') text = `✅ Cieľ „${x.nazov}“ pridaný.`;\n  if (a.op === 'zmazat') text = `🗑️ Cieľ „${meno}“ zmazaný.`;\n  if (a.op === 'upravit') text = `✏️ Cieľ „${x.nazov || meno}“ upravený.`;\n  if (a.op === 'vzhlad') text = `🎨 Vzhľad pohára „${meno}“ uložený.`;\n  if (a.op === 'odlozit') text = x.vklad >= 0 ? `✅ Do cieľa „${meno}“ pribudlo ${x.vklad} Kč.` : `✅ Z cieľa „${meno}“ ubudlo ${-x.vklad} Kč.`;\n}\nif (a.typ === 'ucet') {\n  const x = a.ucet || {};\n  if (a.op === 'pridat') text = `✅ Účet „${x.nazov}“ (${x.mena}) pridaný.`;\n  if (a.op === 'zmazat') text = `🗑️ Účet „${x.povodny}“ zmazaný. Staršie platby si ponechajú jeho názov.`;\n  if (a.op === 'upravit') text = x.nazov && x.nazov !== x.povodny ? `✏️ Účet „${x.povodny}“ premenovaný na „${x.nazov}“ (aj pri všetkých platbách).` : `✏️ Účet „${x.povodny}“ upravený.`;\n}\nreturn [{ json: { text, status: 200 } }];\n"
+        "jsCode": "// Text odpovede pre appku po uspesnej akcii\nconst a = $('Najst pouzivatela').first().json.riadkyAkcia || {};\nconst n = (a.riadky || []).length;\nlet text = 'Hotovo.';\nif (a.typ === 'zmazat') text = `🗑️ Zmazané: ${a.popis || 'záznam'}${n > 1 ? ` (${n} ${n < 5 ? 'riadky' : 'riadkov'})` : ''}.`;\nif (a.typ === 'upravit') text = `✏️ Upravené: ${(a.zmeny && a.zmeny.popis) || a.popis || 'záznam'}.`;\nif (a.typ === 'upravit' && a.op === 'seria') text = `✏️ Upravené: ${(a.zmeny && a.zmeny.popis) || a.popis} (všetky vybrané termíny: ${n}).`;\nif (a.typ === 'upravit' && a.op === 'naplanovat') {\n  const nove = $('Akcia - kalendar').all().length;\n  text = `🗓️ Naplánované: ${a.popis} (${nove} ${nove === 1 ? 'termín' : nove < 5 ? 'termíny' : 'termínov'}).`;\n}\nif (a.typ === 'rozpocet') text = a.suma === '' || a.suma == null ? `Rozpočet pre ${a.kategoria} zrušený.` : `✅ Rozpočet ${a.kategoria}: ${a.suma} Kč mesačne.`;\nif (a.typ === 'kategoria') {\n  if (a.op === 'pridat') text = `✅ Kategória „${a.novy}“ pridaná.`;\n  if (a.op === 'zmazat') text = `🗑️ Kategória „${a.kategoria}“ zmazaná. Staršie platby si ponechajú pôvodný názov.`;\n  if (a.op === 'upravit') text = a.novy && a.novy !== a.kategoria ? `✏️ Kategória „${a.kategoria}“ premenovaná na „${a.novy}“ (aj pri všetkých platbách).` : `✏️ Kategória „${a.kategoria}“ upravená.`;\n}\nif (a.typ === 'ciel') {\n  const x = a.ciel || {};\n  const meno = x.povodny || x.nazov;\n  if (a.op === 'pridat') text = `✅ Cieľ „${x.nazov}“ pridaný.`;\n  if (a.op === 'zmazat') text = `🗑️ Cieľ „${meno}“ zmazaný.`;\n  if (a.op === 'upravit') text = `✏️ Cieľ „${x.nazov || meno}“ upravený.`;\n  if (a.op === 'vzhlad') text = `🎨 Vzhľad pohára „${meno}“ uložený.`;\n  if (a.op === 'odlozit') text = x.vklad >= 0 ? `✅ Do cieľa „${meno}“ pribudlo ${x.vklad} Kč.` : `✅ Z cieľa „${meno}“ ubudlo ${-x.vklad} Kč.`;\n}\nif (a.typ === 'ucet') {\n  const x = a.ucet || {};\n  if (a.op === 'pridat') text = `✅ Účet „${x.nazov}“ (${x.mena}) pridaný.`;\n  if (a.op === 'zmazat') text = `🗑️ Účet „${x.povodny}“ zmazaný. Staršie platby si ponechajú jeho názov.`;\n  if (a.op === 'upravit') text = x.nazov && x.nazov !== x.povodny ? `✏️ Účet „${x.povodny}“ premenovaný na „${x.nazov}“ (aj pri všetkých platbách).` : `✏️ Účet „${x.povodny}“ upravený.`;\n}\nreturn [{ json: { text, status: 200 } }];\n"
       },
       "name": "Akcia - odpoved",
       "type": "n8n-nodes-base.code",
@@ -2206,7 +2206,7 @@
                 "conditions": [
                   {
                     "id": "7ea37bf9-9084-4427-9d52-89c49aacaf15",
-                    "leftValue": "={{ $('Najst pouzivatela').first().json.riadkyAkcia.typ }}",
+                    "leftValue": "={{ $('Najst pouzivatela').first().json.riadkyAkcia.op === 'naplanovat' ? 'naplanovat' : $('Najst pouzivatela').first().json.riadkyAkcia.typ }}",
                     "rightValue": "upravit",
                     "operator": {
                       "type": "string",
@@ -2314,6 +2314,30 @@
               },
               "renameOutput": true,
               "outputKey": "ucet"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5c0e2f0a-7a53-4d0b-9a35-1f6d1f1b7c21",
+                    "leftValue": "={{ $('Najst pouzivatela').first().json.riadkyAkcia.typ + ':' + $('Najst pouzivatela').first().json.riadkyAkcia.op }}",
+                    "rightValue": "upravit:naplanovat",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "naplanovat"
             }
           ]
         },
@@ -4017,6 +4041,73 @@
         18924,
         14584
       ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Najst pouzivatela').first().json.riadkyAkcia.harok === 'prijmy' ? 'Príjmy' : 'Výdavky' }}"
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED",
+          "handlingExtraData": "ignoreIt"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "name": "Sheet - Naplanovat platby",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        18864,
+        13674
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "b1f5a1de-3c0b-4a52-8a7e-6a0f0c2d9e11"
+    },
+    {
+      "id": "c7d20f5e-91a4-4f0b-8a6e-2f1f5b7a4c33",
+      "name": "Akcia - kalendar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        18094,
+        12854
+      ],
+      "parameters": {
+        "jsCode": "// Kalendár platieb: naplánovanie nových riadkov (op naplanovat) a zmena celej série (op seria).\n// Ostatné akcie prejdú bez zmeny tak, ako ich pripravil uzol Akcia - skontrolovat.\nconst a = $('Najst pouzivatela').first().json.riadkyAkcia || {};\nif (a.typ !== 'upravit' || !['naplanovat', 'seria'].includes(a.op)) return $input.all();\n\nconst norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nconst chyba = (text) => [{ json: { chyba: true, text, status: 409 } }];\nconst cisty = (s, max) => String(s ?? '').trim().replace(/^[=+@-]+/, '').trim().slice(0, max); // nie vzorec\nconst isoDatum = (v) => {\n  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);\n  const m = String(v ?? '').trim().match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : String(v ?? '').trim().slice(0, 10);\n};\nconst r2 = (n) => Math.round(n * 100) / 100;\nconst harok = $('Akcia - nacitat harok').all().map((i) => i.json).filter((r) => r && r.row_number);\nconst kategorie = $('Akcia - nacitat kategorie').all().map((i) => String(i.json['Kategória'] || '').trim()).filter(Boolean);\nconst najdiKat = (k) => kategorie.find((x) => norm(x) === norm(k));\nconst z = a.zmeny || {};\nconst prijem = a.harok === 'prijmy';\nconst S = prijem ? { popis: 'Popis / zdroj príjmu', suma: 'Suma', mena: 'Mena', hotovo: 'Prijaté?' } : { popis: 'Popis / položky', suma: 'Suma platby', mena: 'Mena platby', hotovo: 'Zaplatené?' };\nif (z.kategoria && !prijem && !najdiKat(z.kategoria)) return chyba(`Kategóriu „${z.kategoria}“ som v hárku Kategórie nenašiel.`);\n\nif (a.op === 'naplanovat') {\n  const popis = cisty(a.popis, 80);\n  const ucet = cisty(z.ucet, 40);\n  const suma = Number(z.suma);\n  const mena = String(z.mena || 'CZK').trim().toUpperCase();\n  const kurz = mena === 'CZK' ? 1 : Number(z.kurz);\n  const opak = { mesacne: 'mesačne', tyzdenne: 'týždenne', stvrtrocne: 'štvrťročne', rocne: 'ročne', raz: 'raz' }[z.opakovanie];\n  if (!popis) return chyba('Napíš názov platby.');\n  if (!(suma > 0)) return chyba('Suma musí byť kladné číslo.');\n  if (!/^[A-Z]{3}$/.test(mena) || !(kurz > 0)) return chyba(`Nepoznám kurz meny ${mena}. Pridaj účet v tejto mene alebo zadaj sumu v CZK.`);\n  if (!opak) return chyba('Vyber, ako často sa platba opakuje.');\n  if (!prijem && !z.kategoria) return chyba('Vyber kategóriu.');\n  if (!ucet) return chyba('Vyber účet.');\n  const datumy = [...new Set((Array.isArray(z.datumy) ? z.datumy : []).map(String).filter((d) => /^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$/.test(d)))].sort().slice(0, 60);\n  if (!datumy.length) return chyba('Vyber dátum.');\n  // poistka proti dvojitému odoslaniu: rovnaký názov, dátum a suma už v hárku sú\n  const uz = new Set(harok.map((r) => [norm(r[S.popis]), isoDatum(r['Dátum']), Number(r[S.suma])].join('|')));\n  const nove = datumy.filter((d) => !uz.has([norm(popis), d, suma].join('|')));\n  if (!nove.length) return chyba(`„${popis}“ už na tieto dni naplánované je.`);\n  const czk = r2(suma * kurz);\n  return nove.map((d) => {\n    const o = { 'Dátum': d, [S.popis]: popis, [S.suma]: suma, [S.mena]: mena, 'Kurz': kurz, 'Suma v CZK': czk, 'Účet': ucet, [S.hotovo]: false, 'Poznámka': `opakovanie: ${opak} (kalendár)` };\n    if (!prijem) Object.assign(o, { 'Mesiac': d.slice(5, 7), 'Kategória': najdiKat(z.kategoria), 'Suma': czk, 'Zdroj': 'Kalendár' });\n    return { json: o };\n  });\n}\n\n// séria: rovnaká zmena vo všetkých vybraných riadkoch, ktoré ešte nie sú vybavené\nconst riadky = [...new Set((a.riadky || []).map(Number))];\nif (!riadky.length) return chyba('Nevybral si žiadny záznam.');\nconst den = z.den == null ? null : Number(z.den);\nconst suma = z.suma == null ? null : Number(z.suma);\nif (den !== null && !(Number.isInteger(den) && den >= 1 && den <= 31)) return chyba('Deň musí byť 1 až 31.');\nif (suma !== null && !(suma > 0)) return chyba('Suma musí byť kladné číslo.');\nconst out = [];\nfor (const n of riadky) {\n  const r = harok.find((x) => Number(x.row_number) === n);\n  const hotovo = r && (r[S.hotovo] === true || String(r[S.hotovo]).toUpperCase() === 'TRUE');\n  if (!r || hotovo || norm(r[S.popis]) !== norm(a.popis) || (!prijem && a.kontrolaKat && norm(r['Kategória']) !== norm(a.kontrolaKat))) {\n    return chyba('Hárok sa medzitým zmenil. Obnov appku a skús znova.');\n  }\n  const o = { row_number: n };\n  if (den !== null) {\n    const [rok, mes] = isoDatum(r['Dátum']).split('-').map(Number);\n    if (!rok || !mes) return chyba('Deň sa nepodarilo zmeniť.');\n    o['Dátum'] = `${rok}-${String(mes).padStart(2, '0')}-${String(Math.min(den, new Date(rok, mes, 0).getDate())).padStart(2, '0')}`;\n  }\n  if (cisty(z.popis, 80)) o[S.popis] = cisty(z.popis, 80);\n  if (cisty(z.ucet, 40)) o['Účet'] = cisty(z.ucet, 40);\n  if (!prijem && z.kategoria) o['Kategória'] = najdiKat(z.kategoria);\n  if (suma !== null) {\n    const mena = String(r[S.mena] || 'CZK').trim().toUpperCase() || 'CZK';\n    const kurz = mena === 'CZK' ? 1 : Number(r['Kurz']);\n    if (!(kurz > 0)) return chyba(`V hárku chýba kurz meny ${mena}.`);\n    o[S.suma] = suma;\n    o['Suma v CZK'] = r2(suma * kurz);\n    if (!prijem) o['Suma'] = r2(suma * kurz);\n  }\n  out.push({ json: o });\n}\nreturn Object.keys(out[0].json).length > 1 ? out : chyba('Nič sa nezmenilo.');\n"
+      }
+    },
+    {
+      "id": "e2a9b7c4-5d18-4c6e-b0f3-7a41d6c8e055",
+      "name": "Prehlad - kalendar platieb",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19144,
+        14724
+      ],
+      "parameters": {
+        "jsCode": "// Pre kalendár platieb pridá do dát nezaplatené a neprijaté riadky aj po konci roka (najstaršie 60 dní po termíne).\n// Keď sa niečo pokazí, prehľad odíde bez nich.\nconst vstup = $input.first().json;\ntry {\n  const { dnes, kurzy } = vstup.data;\n  const num = (v) => (typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^\\d,.-]/g, '').replace(',', '.')) || 0);\n  const r2 = (n) => Math.round(n * 100) / 100;\n  const ano = (v) => v === true || String(v).toUpperCase() === 'TRUE';\n  const datumIso = (v) => {\n    const s = String(v ?? '').trim();\n    const m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : (s.match(/^\\d{4}-\\d{2}-\\d{2}/) || [null])[0];\n  };\n  const OPAK = { 'mesačne': 'mesacne', 'týždenne': 'tyzdenne', 'štvrťročne': 'stvrtrocne', 'ročne': 'rocne', raz: 'raz' };\n  const od = new Date(Date.parse(dnes) - 60 * 86400000).toISOString().slice(0, 10);\n  const polozky = (uzol, typ) => $(uzol).all().map(({ json: x }) => {\n    const prijem = typ === 'prijem';\n    const datum = datumIso(x['Dátum']);\n    const popis = String(x[prijem ? 'Popis / zdroj príjmu' : 'Popis / položky'] || x['Kategória'] || '').trim();\n    if (!datum || datum < od || !popis || ano(x[prijem ? 'Prijaté?' : 'Zaplatené?'])) return null;\n    const mena = String(x[prijem ? 'Mena' : 'Mena platby'] || '').trim().toUpperCase() || 'CZK';\n    const povodna = num(x[prijem ? 'Suma' : 'Suma platby']);\n    const maCzk = x['Suma v CZK'] !== '' && x['Suma v CZK'] != null;\n    const o = String(x['Poznámka'] || '').match(/opakovanie: (\\S+)/);\n    return { typ, datum, popis, kategoria: prijem ? null : x['Kategória'] || 'Ostatné', suma: r2(maCzk ? num(x['Suma v CZK']) : povodna * (kurzy[mena] || 0)),\n      mena, sumaPovodna: r2(povodna), ucet: x['Účet'] || '', dlh: x['Dlh (ak splátka)'] || null, opakovanie: (o && OPAK[o[1]]) || null, riadok: x.row_number, riadky: [x.row_number] };\n  }).filter(Boolean);\n  const planovane = [...polozky('Prehlad - Vydavky', 'vydavok'), ...polozky('Prehlad - Prijmy', 'prijem')].sort((a, b) => a.datum.localeCompare(b.datum));\n  return [{ json: { ...vstup, data: { ...vstup.data, planovane } } }];\n} catch (e) {\n  return [{ json: vstup }];\n}\n"
+      }
     }
   ],
   "pinData": {},
@@ -4866,7 +4957,7 @@
       "main": [
         [
           {
-            "node": "Akcia - mozem?",
+            "node": "Akcia - kalendar",
             "type": "main",
             "index": 0
           }
@@ -5103,6 +5194,13 @@
         [
           {
             "node": "Sheet - Upravit ucet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet - Naplanovat platby",
             "type": "main",
             "index": 0
           }
@@ -5704,6 +5802,39 @@
       ]
     },
     "Prehlad - doplnit grafy": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - kalendar platieb",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet - Naplanovat platby": {
+      "main": [
+        [
+          {
+            "node": "Akcia - odpoved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Akcia - kalendar": {
+      "main": [
+        [
+          {
+            "node": "Akcia - mozem?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - kalendar platieb": {
       "main": [
         [
           {

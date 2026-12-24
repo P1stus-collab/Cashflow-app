@@ -40,6 +40,9 @@ export const upravUcet = (op, ucet) => call('zaznam', { akcia: 'ucet', op, ucet 
 export const posliChat = (text, konverzacia) => call('zaznam', { akcia: 'chat', text, konverzacia });
 export const zmazZaznam = (harok, riadky, popis, kontrolaKat) => call('zaznam', { akcia: 'zmazat', harok, riadky, popis, kontrolaKat });
 export const upravZaznam = (harok, riadky, popis, zmeny, kontrolaKat) => call('zaznam', { akcia: 'upravit', harok, riadky, popis, zmeny, kontrolaKat });
+// opakovane platby: op rozlisuje, co ma n8n s akciou "upravit" spravit
+export const naplanujPlatby = (harok, popis, zmeny) => call('zaznam', { akcia: 'upravit', op: 'naplanovat', harok, popis, zmeny });
+export const upravSeriu = (harok, riadky, popis, zmeny, kontrolaKat) => call('zaznam', { akcia: 'upravit', op: 'seria', harok, riadky, popis, zmeny, kontrolaKat });
 export const upravKategoriu = (body) => call('zaznam', { akcia: 'kategoria', ...body });
 export const upravCiel = (body) => call('zaznam', { akcia: 'ciel', ...body });
 export const nastavRozpocet = (kategoria, suma) => call('zaznam', { akcia: 'rozpocet', kategoria, suma });
