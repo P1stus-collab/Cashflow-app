@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { kc, kedy, datumKratko, MESIACE, povodnaSuma, znakMeny, jeCudziaMena } from './format';
+import { kc, kcZnamienko, dniDo, kedy, datumKratko, MESIACE, povodnaSuma, znakMeny, jeCudziaMena } from './format';
 import { naplanujPlatby, upravSeriu, upravZaznam, zmazZaznam } from './api';
 import { OPAKOVANIE, opakovanie, terminy, termin, serie, planovane, kalendarPlatieb, navrhy } from './opakovane';
 import { Karta } from './Prehlad';
 import { IconKos, IconPero } from './icons';
 import UpravitTlacidlo from './Uprava';
 import ZmazatTlacidlo from './Zmazat';
+import Znak from './Znak';
+import { farbyKategorii } from './Kategorie';
 
 const KLUC_SKRYTE = 'cashflow-navrhy-skryte';
 const nacitajSkryte = () => { try { return JSON.parse(localStorage.getItem(KLUC_SKRYTE)) || []; } catch { return []; } };
@@ -31,7 +33,11 @@ export default function Kalendar({ data, onZapisane }) {
   const den = k.dni[(vybrany || k.dni.find((d) => d.polozky.length)?.den || 1) - 1];
   const buduce = planovane(data).sort((a, b) => a.datum.localeCompare(b.datum));
   const najblizsie = buduce.filter((p) => p.datum >= data.dnes).slice(0, 6);
+  const farby = farbyKategorii(data);
   const mesacne = (typ) => s.filter((x) => x.typ === typ).reduce((n, x) => n + x.naMesiac, 0);
+
+  const max = Math.max(k.prislo + k.pride, k.odislo + k.odide);
+  const rozdiel = k.prislo + k.pride - k.odislo - k.odide;
 
   const zmenMesiac = (o) => { setMesiacIdx(mesiac + o); setVybrany(mesiac + o === 0 ? dDen : null); };
   const po = (text, err) => {
@@ -49,79 +55,92 @@ export default function Kalendar({ data, onZapisane }) {
 
   return (
     <>
-      <div className="kp-hlavicka">
-        <div className="grafy-mesiac">
-          <button className="ikona" aria-label="Predošlý mesiac" disabled={mesiac <= 1 - dMes} onClick={() => zmenMesiac(-1)}>‹</button>
-          <strong>{MESIACE[mes - 1]} {rok}</strong>
-          <button className="ikona" aria-label="Ďalší mesiac" disabled={mesiac >= 12} onClick={() => zmenMesiac(1)}>›</button>
+      <section className="kp-pas" aria-label={`Súhrn: ${MESIACE[mes - 1]} ${rok}`}>
+        <div className="kp-pas-hore">
+          <h2>{MESIACE[mes - 1]} <span>{rok}</span></h2>
+          <div className="kp-sipky">
+            <button aria-label="Predošlý mesiac" disabled={mesiac <= 1 - dMes} onClick={() => zmenMesiac(-1)}>‹</button>
+            {mesiac !== 0 && <button className="kp-dnes-tl" onClick={() => zmenMesiac(-mesiac)}>Dnes</button>}
+            <button aria-label="Ďalší mesiac" disabled={mesiac >= 12} onClick={() => zmenMesiac(1)}>›</button>
+          </div>
+          <button className="kp-pridat" onClick={() => nova({ prvy: den.datum >= data.dnes ? den.datum : '' })} disabled={!data.planovane}>Naplánovať platbu</button>
         </div>
-        <button className="primarne male" onClick={() => nova({ prvy: den.datum >= data.dnes ? den.datum : '' })} disabled={!data.planovane}>+ Naplánovať platbu</button>
-      </div>
+        <Bilancia nazov="Príde" hotove={k.prislo} caka={k.pride} max={max} druh="prijem" slovo="prišlo" />
+        <Bilancia nazov="Odíde" hotove={k.odislo} caka={k.odide} max={max} druh="vydavok" slovo="zaplatené" />
+        {max > 0 && <p>{rozdiel >= 0 ? 'Po týchto platbách z príjmov zostane' : 'Platby sú oproti príjmom vyššie o'} <b>{kc(Math.abs(rozdiel))}</b></p>}
+      </section>
       {!data.planovane && <p className="popis">Dáta sú zo staršej verzie. Obnov appku, aby sa dali plánovať platby.</p>}
       {sprava && <p className={`kp-sprava ${sprava.chyba ? 'chyba' : ''}`} role="status">{sprava.text}</p>}
 
-      <div className="kp-suhrn">
-        <div className="kpi"><span>Ešte zaplatíš</span><b>{kc(k.odide)}</b><small>{k.odislo > 0 ? `zaplatené ${kc(k.odislo)}` : 'v tomto mesiaci'}</small></div>
-        <div className="kpi"><span>Ešte príde</span><b className="kp-plus">{kc(k.pride)}</b><small>{k.prislo > 0 ? `prišlo ${kc(k.prislo)}` : 'v tomto mesiaci'}</small></div>
-      </div>
-
-      <div className="rad">
-        <Karta className="siroka">
+      <div className="kp-rozlozenie">
+        <Karta className="kp-kalendar">
           <div className="kp-mriezka">
             {['po', 'ut', 'st', 'št', 'pi', 'so', 'ne'].map((d) => <span key={d} className="kal-den-nazov">{d}</span>)}
             {k.dni.map((d) => {
               const popis = [`${d.den}. ${MESIACE[mes - 1]}`, ...d.polozky.map((p) => `${p.popis} ${p.typ === 'prijem' ? 'príjem' : 'platba'} ${kc(p.suma)}${p.hotovo ? (p.typ === 'prijem' ? ', prijaté' : ', zaplatené') : p.meska ? ', po termíne' : ''}`)].join('; ');
+              const pohyb = d.polozky.reduce((n, p) => n + (p.typ === 'prijem' ? p.suma : -p.suma), 0);
+              const vsetkoHotovo = d.polozky.every((p) => p.hotovo);
               return (
-                <button key={d.den} type="button" className={`kp-den${d.datum === data.dnes ? ' dnes' : ''}`} style={d.den === 1 ? { gridColumnStart: k.posun + 1 } : undefined}
+                <button key={d.den} type="button" className={`kp-den${d.polozky.length ? ' plny' : ''}${d.datum === data.dnes ? ' dnes' : d.datum < data.dnes ? ' minuly' : ''}`} style={d.den === 1 ? { gridColumnStart: k.posun + 1 } : undefined}
                   aria-pressed={d.den === den.den} aria-label={popis} onClick={() => setVybrany(d.den)}>
                   <b>{d.den}</b>
-                  {d.polozky.slice(0, d.polozky.length > 3 ? 2 : 3).map((p, i) => <span key={i} className={`kp-cip ${trieda(p)}`}><em>{p.popis}</em></span>)}
-                  {d.polozky.length > 3 && <span className="kp-viac">+{d.polozky.length - 2}</span>}
+                  {d.polozky.length > 0 && (
+                    <>
+                      <span className="kp-znaky">
+                        {d.polozky.slice(0, d.polozky.length > 3 ? 2 : 3).map((p, i) => <Znak key={i} p={p} farby={farby} velkost={30} />)}
+                        {d.polozky.length > 3 && <span className="kp-viac">+{d.polozky.length - 2}</span>}
+                      </span>
+                      <span className={`kp-den-suma${vsetkoHotovo ? '' : pohyb > 0 ? ' kp-plus' : ' caka'}`}>{kcZnamienko(pohyb).replace(' Kč', '')}</span>
+                    </>
+                  )}
                 </button>
               );
             })}
           </div>
-          <div className="legenda kal-legenda">
-            <span><i className="kp-cip platba-c" />treba zaplatiť</span><span><i className="kp-cip prijem-c" />má prísť</span>
-            <span><i className="kp-cip hotovo-c" />vybavené</span><span><i className="kp-cip meska-c" />po termíne</span>
-          </div>
-          <div className="kal-detail" aria-live="polite">
-            <strong>{den.den}. {MESIACE[mes - 1]}</strong>
-            {!den.polozky.length && <p className="prazdne">V tento deň nič nečaká.</p>}
-            {den.polozky.map((p) => <Polozka key={`${p.typ}${p.riadok}`} p={p} data={data} po={po} />)}
-          </div>
         </Karta>
 
-        <Karta titulok="Najbližšie">
-          {najblizsie.length === 0 && <p className="prazdne">Zatiaľ nemáš nič naplánované.</p>}
-          {najblizsie.map((p) => (
-            <div key={`${p.typ}${p.riadok}`} className="riadok">
-              <span><b>{p.popis}</b><small>{datumKratko(p.datum)} · {kedy(p.datum)}</small></span>
-              <b className={p.typ === 'prijem' ? 'kp-plus' : ''}>{p.typ === 'prijem' ? '+' : '−'} {kc(p.suma)}</b>
+        <div className="kp-bok">
+          <Karta titulok={`${den.den}. ${MESIACE[mes - 1]}`} className="kp-detail">
+            <div aria-live="polite">
+              {!den.polozky.length && <p className="prazdne">V tento deň nič nečaká.</p>}
+              {den.polozky.map((p) => <Polozka key={`${p.typ}${p.riadok}`} p={p} data={data} farby={farby} po={po} />)}
             </div>
-          ))}
-        </Karta>
+          </Karta>
+          <Karta titulok="Najbližšie">
+            {najblizsie.length === 0 && <p className="prazdne">Zatiaľ nemáš nič naplánované.</p>}
+            <div>
+              {najblizsie.map((p) => (
+                <div key={`${p.typ}${p.riadok}`} className="kp-riadok">
+                  <Znak p={p} farby={farby} />
+                  <span><b>{p.popis}</b><small>{datumKratko(p.datum)}, {kedy(p.datum)}</small></span>
+                  <b className={p.typ === 'prijem' ? 'kp-plus' : ''}>{p.typ === 'prijem' ? '+' : '−'} {kc(p.suma)}</b>
+                </div>
+              ))}
+            </div>
+          </Karta>
+        </div>
       </div>
 
       {tipy.length > 0 && (
         <Karta titulok="Vyzerá to pravidelne">
           <p className="popis">Tieto platby prebehli nedávno a v kalendári ešte nie sú. Pridaj tie, ktoré sa opakujú.</p>
-          {tipy.map((t) => (
-            <div key={t.id} className="riadok">
-              <span><b>{t.popis}</b><small>{datumKratko(t.datum)} · {t.typ === 'prijem' ? 'Príjem' : t.kategoria} · {kc(t.suma)}{povodnaSuma(t)}</small></span>
-              <span className="kat-vpravo">
+          <div className="kp-tipy">
+            {tipy.map((t) => (
+              <div key={t.id} className="kp-riadok">
+                <Znak p={t} farby={farby} />
+                <span><b>{t.popis}</b><small>{kc(t.suma)}{povodnaSuma(t)}, <span className="kp-datum">naposledy {datumKratko(t.datum)}</span></small></span>
                 <button className="maly" onClick={() => nova({ typ: t.typ, popis: t.popis, suma: String(jeCudziaMena(t) ? t.sumaPovodna : t.suma), mena: t.mena || 'CZK', kategoria: t.kategoria || '', ucet: t.ucet || '', prvy: t.dalsi })}>Pridať</button>
                 <button className="ikona maly-kos" aria-label={`Nenavrhovať ${t.popis}`} title="Nenavrhovať" onClick={() => skry(t.id)}>×</button>
-              </span>
-            </div>
-          ))}
+              </div>
+            ))}
+          </div>
         </Karta>
       )}
 
       <Karta titulok="Opakované platby a príjmy">
         {s.length === 0 && <p className="prazdne">Zatiaľ žiadne. Pridaj nájom, predplatné alebo výplatu a uvidíš ich v kalendári na rok dopredu.</p>}
-        {s.length > 0 && <p className="popis">Priemerne mesačne odíde <b>{kc(mesacne('vydavok'))}</b>{mesacne('prijem') > 0 && <> a príde <b>{kc(mesacne('prijem'))}</b></>}.</p>}
-        {s.map((x) => <Seria key={x.kluc} s={x} data={data} po={po} />)}
+        {s.length > 0 && <p className="popis kp-serie-popis">Priemerne mesačne odíde <b>{kc(mesacne('vydavok'))}</b>{mesacne('prijem') > 0 && <> a príde <b>{kc(mesacne('prijem'))}</b></>}.</p>}
+        <div className="kp-serie">{s.map((x) => <Seria key={x.kluc} s={x} data={data} farby={farby} po={po} />)}</div>
       </Karta>
       <p className="popis">Naplánované platby sú riadky v tvojom hárku. Keď platba prejde cez prepojenú banku z rovnakého účtu a s rovnakou sumou, označí sa ako zaplatená sama.</p>
 
@@ -130,9 +149,20 @@ export default function Kalendar({ data, onZapisane }) {
   );
 }
 
-const trieda = (p) => (p.hotovo ? 'hotovo-c' : p.meska ? 'meska-c' : p.typ === 'prijem' ? 'prijem-c' : 'platba-c');
+// pruh: plna cast uz prebehla, bledsia este caka; oba pruhy maju rovnaku mierku
+function Bilancia({ nazov, hotove, caka, max, druh, slovo }) {
+  const sirka = (n) => `${max > 0 ? (n / max) * 100 : 0}%`;
+  return (
+    <div className={`kp-bilancia ${druh}`}>
+      <span>{nazov}</span>
+      <div aria-hidden="true"><i style={{ width: sirka(hotove) }} /><i className="caka" style={{ width: sirka(caka) }} /></div>
+      <b>{kc(hotove + caka)}</b>
+      <small>{hotove > 0 ? `${slovo} ${kc(hotove)}` : ''}</small>
+    </div>
+  );
+}
 
-function Polozka({ p, data, po }) {
+function Polozka({ p, data, farby, po }) {
   const [uklada, setUklada] = useState(false);
   const prijem = p.typ === 'prijem';
   async function hotovo() {
@@ -142,7 +172,7 @@ function Polozka({ p, data, po }) {
   }
   return (
     <div className="kp-polozka">
-      <i className={`kp-cip ${trieda(p)}`} />
+      <Znak p={p} farby={farby} />
       <span><b>{p.popis}</b><small>{prijem ? 'Príjem' : p.kategoria}{p.ucet ? ` · ${p.ucet}` : ''}{povodnaSuma(p)}{p.hotovo ? (prijem ? ' · prijaté' : ' · zaplatené') : p.meska ? ' · po termíne' : ''}</small></span>
       <b className={prijem ? 'kp-plus' : ''}>{prijem ? '+' : '−'} {kc(p.suma)}</b>
       {!p.hotovo && (
@@ -156,11 +186,14 @@ function Polozka({ p, data, po }) {
   );
 }
 
-function Seria({ s, data, po }) {
+function Seria({ s, data, farby, po }) {
   const [stav, setStav] = useState(null);
   const [uprava, setUprava] = useState(false);
   const zmenitelne = s.buduce.length ? s.buduce : s.polozky;
   const o = opakovanie(s.opakovanie);
+  // kruh okolo znaku sa plni, ako sa blizi dalsia platba
+  const dni = s.buduce.length ? dniDo(s.datum) : 0;
+  const podiel = Math.max(0.04, Math.min(1, 1 - dni / (o.dni || (o.mesiace || 1) * 30)));
 
   async function sprav(co, f) {
     setStav(co);
@@ -179,16 +212,18 @@ function Seria({ s, data, po }) {
   };
   return (
     <div className="kp-seria">
-      <span><b>{s.popis}</b>
-        <small>{o.skratka} · {s.buduce.length ? `ďalšia ${datumKratko(s.datum)} (${kedy(s.datum)})` : `posledná bola ${datumKratko(s.posledna)}`} · {s.typ === 'prijem' ? 'Príjem' : s.kategoria}</small>
-        <small>naplánované do {celyDatum(s.posledna)}{s.konci && <button className="link kp-predlzit" disabled={!!stav} onClick={predlz}>{stav === 'predlzuje' ? 'Predlžujem…' : 'Predĺžiť'}</button>}</small>
+      <Znak p={s} farby={farby} velkost={44} podiel={podiel} />
+      <span className="kp-seria-text">
+        <b>{s.popis}</b>
+        <small>{s.buduce.length ? `${datumKratko(s.datum)}, ${kedy(s.datum)}` : `posledná bola ${datumKratko(s.posledna)}`}</small>
       </span>
-      <div className="platba-vpravo">
-        <b className={s.typ === 'prijem' ? 'kp-plus' : ''}>{s.typ === 'prijem' ? '+' : '−'} {kc(s.suma)}{jeCudziaMena(s) && <small>{kc(s.sumaPovodna, s.mena)}</small>}</b>
-        <div className="platba-akcie">
-          <button className="ikona maly-kos" aria-label={`Upraviť všetky budúce platby ${s.popis}`} title="Upraviť" disabled={!!stav} onClick={() => setUprava(true)}><IconPero /></button>
-          <button className="ikona maly-kos" aria-label={`Zrušiť ${s.popis}`} title="Zrušiť" disabled={!!stav} onClick={zmaz}>{stav === 'maze' ? '…' : <IconKos />}</button>
-        </div>
+      <span className="kp-seria-suma"><b className={s.typ === 'prijem' ? 'kp-plus' : ''}>{s.typ === 'prijem' ? '+' : '−'} {kc(s.suma)}</b><small>{jeCudziaMena(s) ? `${kc(s.sumaPovodna, s.mena)} ` : ''}{o.skratka}</small></span>
+      <div className="kp-seria-dole">
+        <small>do {celyDatum(s.posledna)}</small>
+        {s.konci && <button className="link kp-predlzit" disabled={!!stav} onClick={predlz}>{stav === 'predlzuje' ? 'Predlžujem…' : 'Predĺžiť'}</button>}
+        <span />
+        <button className="ikona maly-kos" aria-label={`Upraviť všetky budúce platby ${s.popis}`} title="Upraviť" disabled={!!stav} onClick={() => setUprava(true)}><IconPero /></button>
+        <button className="ikona maly-kos" aria-label={`Zrušiť ${s.popis}`} title="Zrušiť" disabled={!!stav} onClick={zmaz}>{stav === 'maze' ? '…' : <IconKos />}</button>
       </div>
       {uprava && <UpravaSerie s={s} polozky={zmenitelne} data={data} onZavri={() => setUprava(false)} po={po} />}
     </div>
