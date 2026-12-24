@@ -8,6 +8,8 @@ import UpravitTlacidlo from './Uprava';
 import { nastavRozpocet } from './api';
 import { IconLupa } from './icons';
 import SpravaKategorii from './SpravaKategorii';
+import Znak from './Znak';
+import Pas, { Bilancia } from './Pas';
 
 const TYP = { 'Fixné': 'fixný', 'Variabilné': 'variabilný' };
 
@@ -80,6 +82,7 @@ export default function Kategorie({ data, onZapisane }) {
   const spoluCaka = kategorie.reduce((s, k) => s + k.caka, 0);
   const spolu = spoluZapl + spoluCaka;
   const spoluRozp = kategorie.reduce((s, k) => s + k.rozpocet, 0);
+  const zostavaRozp = kategorie.filter((k) => k.rozpocet > 0).reduce((s, k) => s + k.rozpocet - k.spolu, 0);
   const sMinutim = kategorie.filter((k) => k.spolu > 0);
   const mimo = plne && mimoDat(r, data.rok);
 
@@ -98,7 +101,12 @@ export default function Kategorie({ data, onZapisane }) {
 
   return (
     <div className="obsah">
-      {plne && <ObdobieVyber obdobie={obdobie} setObdobie={setObdobie} r={r} dnes={dnes} rok={data.rok} denVyplaty={denVyplaty} setDenVyplaty={setDenVyplaty} />}
+      <Pas popis={`Výdavky: ${r.nazov}`}>
+        {plne ? <ObdobieVyber obdobie={obdobie} setObdobie={setObdobie} r={r} dnes={dnes} rok={data.rok} denVyplaty={denVyplaty} setDenVyplaty={setDenVyplaty} /> : <div className="pas-hore"><h2>{r.nazov}</h2></div>}
+        <Bilancia nazov="Výdavky" hotove={spoluZapl} caka={spoluCaka} max={Math.max(spolu, spoluRozp)} druh="vydavok" slovo={spoluCaka > 0 ? 'zaplatené' : ''} />
+        {spoluRozp > 0 && <Bilancia nazov="Rozpočet" hotove={spoluRozp} max={Math.max(spolu, spoluRozp)} druh="rozpocet" />}
+        {spoluRozp > 0 && <p>{zostavaRozp >= 0 ? 'V kategóriách s rozpočtom zostáva' : 'Kategórie s rozpočtom sú spolu prekročené o'} <b>{kc(Math.abs(zostavaRozp))}</b></p>}
+      </Pas>
       {!plne && <p className="popis">Zjednodušené zobrazenie – len tento mesiac. Výber obdobia, rozpočty a jednotlivé platby ukáže až n8n v3.</p>}
       {mimo && <p className="upozornenie-info">Appka má zatiaľ dáta len za rok {data.rok}, takže časť obdobia mimo neho je prázdna.</p>}
 
@@ -107,11 +115,6 @@ export default function Kategorie({ data, onZapisane }) {
           {spolu > 0 ? <>
             <KolacGraf polozky={sMinutim.map((k) => ({ nazov: k.nazov, suma: k.spolu, farba: k.farba }))} stred={kc(spolu)} podStred={r.nazov}
               vybrana={vybrana} onVyber={otvorKategoriu} />
-            <div className="mini-staty mini-3">
-              <div><span>Zaplatené</span><b>{kc(spoluZapl)}</b></div>
-              <div><span>Ešte čaká</span><b>{kc(spoluCaka)}</b></div>
-              <div><span>Rozpočet</span><b>{spoluRozp ? kc(spoluRozp) : '–'}</b></div>
-            </div>
             {top && <p className="postreh">Najviac ide na <b>{top.nazov.toLowerCase()} ({percento(top.spolu, spolu)} %)</b>.
               {preRozp ? <> Rozpočet prekračuje <b>{preRozp.nazov.toLowerCase()}</b> o {kc(preRozp.spolu - preRozp.rozpocet)}.</> : spoluRozp > 0 ? ' Všetky rozpočty sú zatiaľ v poriadku.' : ''}</p>}
             <p className="popis">Klikni na výsek a otvorí sa zoznam platieb z danej kategórie.</p>
@@ -136,13 +139,15 @@ export default function Kategorie({ data, onZapisane }) {
               <details key={k.nazov} id={`kat-${k.nazov}`} className={`kat-karta ${vybrana === k.nazov ? 'vybrana' : ''}`} open={vybrana === k.nazov}
                 onToggle={(e) => { if (e.currentTarget.open && vybrana !== k.nazov) setVybrana(k.nazov); if (!e.currentTarget.open && vybrana === k.nazov) setVybrana(null); }}>
                 <summary>
+                  <Znak p={{ popis: k.nazov, kategoria: k.nazov }} farby={() => k.farba} velkost={40} />
+                  <div className="kat-telo">
                   <div className="kat-hlavicka">
-                    <span className="kat-nazov"><i className="kat-farba" style={{ background: k.farba }} />{k.nazov}{k.typ && <em>{TYP[k.typ] || k.typ}</em>}</span>
+                    <span className="kat-nazov">{k.nazov}{k.typ && <em>{TYP[k.typ] || k.typ}</em>}</span>
                     <span className="kat-cisla"><span className="kat-podiel">{percento(k.spolu, spolu)} %</span><b>{kc(k.spolu)}</b>{k.rozpocet > 0 && <small> / {kc(k.rozpocet)}</small>}</span>
                   </div>
                   <div className="kat-bar" role="img" aria-label={`Zaplatené ${kc(k.zaplatene)}, čaká ${kc(k.caka)}${k.rozpocet ? `, rozpočet ${kc(k.rozpocet)}` : ''}`}>
                     <div className="kat-zapl" style={{ width: `${(k.zaplatene / strop) * 100}%`, background: k.farba }} />
-                    <div className="kat-caka" style={{ width: `${(k.caka / strop) * 100}%` }} />
+                    <div className="kat-caka" style={{ width: `${(k.caka / strop) * 100}%`, '--farba': k.farba }} />
                     {prekrocene && <div className="kat-limit" style={{ left: `${(k.rozpocet / strop) * 100}%` }} />}
                   </div>
                   <div className="kat-pata">
@@ -150,6 +155,7 @@ export default function Kategorie({ data, onZapisane }) {
                     {k.rozpocet > 0 && (prekrocene
                       ? <span className="prekrocene">prekročené o {kc(k.spolu - k.rozpocet)}</span>
                       : <span>zostáva {kc(k.rozpocet - k.spolu)}</span>)}
+                  </div>
                   </div>
                 </summary>
                 <div className="kat-zoznam">
@@ -206,23 +212,28 @@ function ObdobieVyber({ obdobie, setObdobie, r, dnes, rok, denVyplaty, setDenVyp
   const mozeDalej = sipky && dalsiZac <= dnes;
   const mozeSpat = sipky && predoslyKon.getFullYear() >= rok;
   return (
-    <div className="obdobie karta">
+    <>
+      <div className="pas-hore">
+        <h2>{obdobie.druh === 'vlastne' ? 'Vlastné obdobie' : r.nazov}</h2>
+        {sipky && (
+          <div className="pas-sipky">
+            <button aria-label="Predošlé obdobie" disabled={!mozeSpat} onClick={() => setObdobie({ ...obdobie, posun: obdobie.posun - 1 })}>‹</button>
+            <button aria-label="Ďalšie obdobie" disabled={!mozeDalej} onClick={() => setObdobie({ ...obdobie, posun: obdobie.posun + 1 })}>›</button>
+          </div>
+        )}
+      </div>
       <div className="obdobie-predvolby" role="group" aria-label="Obdobie">
         {PREDVOLBY.map((p) => (
           <button key={p.id} type="button" aria-pressed={aktivna === p.id} onClick={() => vyber(p.id)}>{p.nazov}</button>
         ))}
       </div>
-      <div className="obdobie-riadok">
-        {sipky && <button className="ikona" aria-label="Predošlé obdobie" disabled={!mozeSpat} onClick={() => setObdobie({ ...obdobie, druh: obdobie.druh, posun: obdobie.posun - 1 })}>‹</button>}
-        {obdobie.druh === 'vlastne' ? (
-          <div className="obdobie-vlastne">
-            <label className="pole">Od<input type="date" value={obdobie.od || ''} min={`${rok}-01-01`} max={obdobie.do || undefined} onChange={(e) => setObdobie({ ...obdobie, od: e.target.value })} /></label>
-            <label className="pole">Do<input type="date" value={obdobie.do || ''} min={obdobie.od || undefined} max={`${rok}-12-31`} onChange={(e) => setObdobie({ ...obdobie, do: e.target.value })} /></label>
-            <span className="obdobie-dni">{dniMedzi(r.od, r.do)} dní</span>
-          </div>
-        ) : <strong className="obdobie-nazov">{r.nazov}</strong>}
-        {sipky && <button className="ikona" aria-label="Ďalšie obdobie" disabled={!mozeDalej} onClick={() => setObdobie({ ...obdobie, posun: obdobie.posun + 1 })}>›</button>}
-      </div>
+      {obdobie.druh === 'vlastne' && (
+        <div className="obdobie-vlastne">
+          <label className="pole">Od<input type="date" value={obdobie.od || ''} min={`${rok}-01-01`} max={obdobie.do || undefined} onChange={(e) => setObdobie({ ...obdobie, od: e.target.value })} /></label>
+          <label className="pole">Do<input type="date" value={obdobie.do || ''} min={obdobie.od || undefined} max={`${rok}-12-31`} onChange={(e) => setObdobie({ ...obdobie, do: e.target.value })} /></label>
+          <span className="obdobie-dni">{dniMedzi(r.od, r.do)} dní</span>
+        </div>
+      )}
       {obdobie.druh === 'vyplata' && (
         <label className="obdobie-vyplata">Výplata chodí
           <select value={denVyplaty} onChange={(e) => setDenVyplaty(Number(e.target.value))} aria-label="Deň výplaty">
@@ -231,7 +242,7 @@ function ObdobieVyber({ obdobie, setObdobie, r, dnes, rok, denVyplaty, setDenVyp
           dňa v mesiaci
         </label>
       )}
-    </div>
+    </>
   );
 }
 

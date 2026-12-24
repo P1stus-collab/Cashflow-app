@@ -6,6 +6,8 @@ import { IconCheck } from './icons';
 import ZmazatTlacidlo from './Zmazat';
 import UpravitTlacidlo from './Uprava';
 import Kalendar from './Kalendar';
+import Pas, { Bilancia } from './Pas';
+import { farbyKategorii } from './Kategorie';
 
 const kluc = (p) => `${p.typ}-${(p.riadky || [p.riadok]).join(',')}`;
 
@@ -22,6 +24,10 @@ export default function Platby({ data, kalendar, onTab, onZapisane }) {
   const vydavky = data.tentoMesiac.cakajuce.filter((p) => p.typ === 'vydavok').filter(vidno);
   const prijmy = data.tentoMesiac.cakajuce.filter((p) => p.typ === 'prijem').filter(vidno);
   const spolu = vydavky.reduce((s, p) => s + p.suma, 0);
+  const pride = prijmy.reduce((s, p) => s + p.suma, 0);
+  const m = data.mesiace[cur - 1];
+  const max = Math.max(m.prijate + pride, m.zaplatene + spolu);
+  const farby = farbyKategorii(data);
   const prebehlo = [
     ...(data.vydavkyRok || []).filter((v) => v.mesiac === cur && v.zaplatene).map((v) => ({ ...v, typ: 'vydavok' })),
     ...(data.prijmyRok || []).filter((v) => v.mesiac === cur && v.prijate).map((v) => ({ ...v, typ: 'prijem', zaplatene: true })),
@@ -69,7 +75,7 @@ export default function Platby({ data, kalendar, onTab, onZapisane }) {
     const k = kluc(p);
     return (
       <div key={k}>
-        <PlatbaRiadok p={p} akcia={akcie(p, k, popisTlacidla)} />
+        <PlatbaRiadok p={p} farby={farby} akcia={akcie(p, k, popisTlacidla)} />
         {stav[k]?.text && <p className={`odpoved-mala ${stav[k].ok ? '' : 'chyba'}`}>{stav[k].text}</p>}
       </div>
     );
@@ -84,32 +90,35 @@ export default function Platby({ data, kalendar, onTab, onZapisane }) {
   if (kalendar) return <div className="obsah">{prepinac}<Kalendar data={data} onZapisane={onZapisane} /></div>;
 
   return (
-    <div className="obsah uzke">
+    <div className="obsah">
       {prepinac}
-      <div className="suhrn-tmavy">
-        <span>Ešte odíde – {MESIACE[cur - 1]}</span>
-        <b>{kc(spolu)}</b>
-        <small>{vydavky.length} {vydavky.length === 1 ? 'platba čaká' : vydavky.length >= 2 && vydavky.length <= 4 ? 'platby čakajú' : 'platieb čaká'} na zaplatenie</small>
+      <Pas popis={`Súhrn: ${MESIACE[cur - 1]} ${data.rok}`}>
+        <div className="pas-hore"><h2>{MESIACE[cur - 1]} <span>{data.rok}</span></h2></div>
+        <Bilancia nazov="Príjmy" hotove={m.prijate} caka={pride} max={max} druh="prijem" slovo="prišlo" />
+        <Bilancia nazov="Výdavky" hotove={m.zaplatene} caka={spolu} max={max} druh="vydavok" slovo="zaplatené" />
+        <p>{vydavky.length === 0 ? 'Všetko je zaplatené.' : <>{vydavky.length} {vydavky.length === 1 ? 'platba čaká' : vydavky.length <= 4 ? 'platby čakajú' : 'platieb čaká'} na zaplatenie, spolu <b>{kc(spolu)}</b></>}</p>
+      </Pas>
+
+      {sprava && <p className="odpoved-mala bez-odsadenia" role="status">{sprava}</p>}
+
+      <div className="platby-stlpce">
+        <div>
+          <Karta titulok="Čaká na zaplatenie">
+            {vydavky.length === 0 && <p className="prazdne">Všetko zaplatené 🎉</p>}
+            <div>{vydavky.map((p) => riadok(p, 'Zaplatené'))}</div>
+          </Karta>
+          <Karta titulok="Očakávané príjmy">
+            {prijmy.length === 0 && <p className="prazdne">Tento mesiac už žiadny príjem nečakáš.</p>}
+            <div>{prijmy.map((p) => riadok(p, 'Prijaté'))}</div>
+          </Karta>
+        </div>
+        {(data.vydavkyRok || data.prijmyRok) && (
+          <Karta titulok="Už prebehlo">
+            {prebehlo.length === 0 && <p className="prazdne">Tento mesiac zatiaľ nič.</p>}
+            <div>{prebehlo.map((p) => riadok(p, null))}</div>
+          </Karta>
+        )}
       </div>
-
-      {sprava && <p className="odpoved-mala" role="status">{sprava}</p>}
-
-      <Karta titulok="Čaká na zaplatenie">
-        {vydavky.length === 0 && <p className="prazdne">Všetko zaplatené 🎉</p>}
-        {vydavky.map((p) => riadok(p, 'Zaplatené'))}
-      </Karta>
-
-      <Karta titulok="Očakávané príjmy">
-        {prijmy.length === 0 && <p className="prazdne">Tento mesiac už žiadny príjem nečakáš.</p>}
-        {prijmy.map((p) => riadok(p, 'Prijaté'))}
-      </Karta>
-
-      {(data.vydavkyRok || data.prijmyRok) && (
-        <Karta titulok={`Prebehlo – ${MESIACE[cur - 1]}`}>
-          {prebehlo.length === 0 && <p className="prazdne">Tento mesiac zatiaľ nič.</p>}
-          {prebehlo.map((p) => riadok(p, null))}
-        </Karta>
-      )}
 
       <p className="popis">„Zaplatené“ / „Prijaté“ označí riadok v hárku ako hotový. Ceruzka záznam upraví (suma, dátum, kategória, účet). Kôš riadok z hárku natrvalo zmaže (pri bločku všetky jeho položky). Staršie mesiace nájdeš v Kategóriách.</p>
     </div>

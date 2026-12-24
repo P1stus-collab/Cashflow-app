@@ -3,6 +3,7 @@ import { prognoza } from './forecast';
 import { kc, MESIACE } from './format';
 import { MajetokGraf, PrijmyVydavkyGraf, Legenda } from './charts';
 import { Karta } from './Prehlad';
+import Pas from './Pas';
 
 export default function Prognoza({ data }) {
   const [horizont, setHorizont] = useState(6);
@@ -18,19 +19,23 @@ export default function Prognoza({ data }) {
 
   return (
     <div className="obsah">
-      <div className="hlavicka-riadok">
-        <p className="popis">Odhad na najbližšie mesiace z naplánovaných platieb a tvojich priemerov.</p>
-        <div className="segment" role="group" aria-label="Horizont">
-          {[3, 6, 12].map((h) => (
-            <button key={h} aria-pressed={horizont === h} onClick={() => setHorizont(h)}>{h} mes.</button>
-          ))}
+      <Pas popis="Odhad majetku">
+        <div className="pas-hore">
+          <div className="pas-cislo">
+            <span>Majetok koncom {MESIACE[posledny.mesiac - 1]} {posledny.rok}</span>
+            <b>{kc(posledny.stav)}</b>
+          </div>
+          <div className="segment pas-vpravo" role="group" aria-label="Horizont">
+            {[3, 6, 12].map((h) => (
+              <button key={h} aria-pressed={horizont === h} onClick={() => setHorizont(h)}>{h} mes.</button>
+            ))}
+          </div>
         </div>
-      </div>
+        <p>Odhad z naplánovaných platieb a tvojich priemerov. Rozpätie je <b>{kc(posledny.stav - posledny.odchylka)}</b> až <b>{kc(posledny.stav + posledny.odchylka)}</b> podľa toho, koľko minieš na variabilných výdavkoch.</p>
+      </Pas>
 
       <div className="rad">
-        <Karta titulok={`Majetok koncom ${MESIACE[posledny.mesiac - 1]} ${posledny.rok}`} className="siroka">
-          <div className="velke-cislo">{kc(posledny.stav)}</div>
-          <p className="popis">Rozpätie {kc(posledny.stav - posledny.odchylka)} – {kc(posledny.stav + posledny.odchylka)} podľa toho, koľko minieš na variabilných výdavkoch.</p>
+        <Karta titulok="Vývoj majetku" className="siroka">
           <MajetokGraf body={body} />
         </Karta>
         <Karta titulok="Čo ak…">

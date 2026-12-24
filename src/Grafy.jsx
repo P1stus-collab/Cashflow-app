@@ -5,6 +5,7 @@ import { tokPenazi, kalendar, vyvojMajetku, skladbaMajetku } from './grafy-data'
 import { farbyKategorii } from './Kategorie';
 import { Karta } from './Prehlad';
 import Prognoza from './Prognoza';
+import Pas, { Bilancia } from './Pas';
 
 const POHLADY = [
   { id: 'tok', nazov: 'Tok' },
@@ -46,18 +47,12 @@ export default function Grafy({ data, prognoza, onTab }) {
         <div className="segment" role="group" aria-label="Druh grafu">
           {volby.map((v) => <button key={v.id} aria-pressed={mobil ? pohlad === v.id : (v.id === 'prognoza') === prognoza} onClick={() => vyber(v.id)}>{v.nazov}</button>)}
         </div>
-        {(vidno('tok') || vidno('kalendar')) && (
-          <div className="grafy-mesiac">
-            <button className="ikona" aria-label="Predošlý mesiac" disabled={mesiac <= 1} onClick={() => setMesiac(mesiac - 1)}>‹</button>
-            <strong>{MESIACE[mesiac - 1]} {data.rok}</strong>
-            <button className="ikona" aria-label="Ďalší mesiac" disabled={mesiac >= teraz} onClick={() => setMesiac(mesiac + 1)}>›</button>
-          </div>
-        )}
       </div>
       {prognoza ? <Prognoza data={data} /> : !data.vydavkyRok ? (
         <div className="obsah"><Karta><p className="prazdne">Na grafy treba novšiu verziu n8n workflow.</p></Karta></div>
       ) : (
         <div className="obsah">
+          {(vidno('tok') || vidno('kalendar')) && <PasMesiaca data={data} mesiac={mesiac} setMesiac={setMesiac} />}
           {vidno('tok') && <Tok data={data} mesiac={mesiac} farby={farby} />}
           <div className="rad rovnake">
             {vidno('kalendar') && <Kalendar key={mesiac} data={data} mesiac={mesiac} farby={farby} />}
@@ -69,14 +64,30 @@ export default function Grafy({ data, prognoza, onTab }) {
   );
 }
 
+function PasMesiaca({ data, mesiac, setMesiac }) {
+  const t = tokPenazi(data, mesiac);
+  const max = Math.max(t.prijmySpolu, t.vydavkySpolu);
+  const pct = t.prijmySpolu > 0 ? Math.round((t.rozdiel / t.prijmySpolu) * 100) : 0;
+  return (
+    <Pas popis={`Súhrn: ${MESIACE[mesiac - 1]} ${data.rok}`}>
+      <div className="pas-hore">
+        <h2>{MESIACE[mesiac - 1]} <span>{data.rok}</span></h2>
+        <div className="pas-sipky">
+          <button aria-label="Predošlý mesiac" disabled={mesiac <= 1} onClick={() => setMesiac(mesiac - 1)}>‹</button>
+          <button aria-label="Ďalší mesiac" disabled={mesiac >= data.tentoMesiac.mesiac} onClick={() => setMesiac(mesiac + 1)}>›</button>
+        </div>
+      </div>
+      <Bilancia nazov="Prišlo" hotove={t.prijmySpolu} max={max} druh="prijem" />
+      <Bilancia nazov="Odišlo" hotove={t.vydavkySpolu} max={max} druh="vydavok" />
+      {max > 0 && <p>{t.rozdiel >= 0 ? <>Zostalo <b>{kc(t.rozdiel)}</b>, teda <b>{pct} %</b> z príjmov</> : <>Výdavky sú o <b>{kc(-t.rozdiel)}</b> vyššie ako príjmy</>}</p>}
+    </Pas>
+  );
+}
+
 function Tok({ data, mesiac, farby }) {
   const t = tokPenazi(data, mesiac);
-  const pct = t.prijmySpolu > 0 ? Math.round((t.rozdiel / t.prijmySpolu) * 100) : 0;
-  const suhrn = t.spolu <= 0 ? null : t.rozdiel >= 0
-    ? <>Zostalo <b>{kc(t.rozdiel)}</b>, teda <b>{pct} %</b> z príjmov</>
-    : <>Výdavky sú o <b>{kc(-t.rozdiel)}</b> vyššie ako príjmy</>;
   return (
-    <Karta titulok="Tok peňazí" className="graf-karta" akcia={suhrn && <span className="graf-suhrn">{suhrn}</span>}>
+    <Karta titulok="Tok peňazí" className="graf-karta">
       {t.spolu > 0 ? <TokGraf tok={t} farby={farby} /> : <p className="prazdne">V tomto mesiaci zatiaľ nič neprišlo ani neodišlo.</p>}
       {t.zUctov > 0 && <p className="popis">„Z peňazí na účtoch“ je časť, ktorú príjmy tohto mesiaca nepokryli.</p>}
       <p className="popis">Počíta sa len to, čo už naozaj prišlo a odišlo.{!data.presunyRok && ' Investície a sporenie sú zatiaľ započítané v tom, čo zostalo.'}</p>
