@@ -55,6 +55,12 @@ function odhadOpakovania(polozky) {
 export function serie(data) {
   const skupiny = {};
   for (const p of planovane(data)) (skupiny[kluc(p)] = skupiny[kluc(p)] || []).push(p);
+  // dve rozne platby s rovnakym nazvom (napr. dve splatky v ten isty den) sa rozdelia podla sumy
+  for (const [k, polozky] of Object.entries(skupiny)) {
+    if (new Set(polozky.map((p) => p.datum)).size === polozky.length) continue;
+    delete skupiny[k];
+    for (const p of polozky) { const ks = `${k}|${p.sumaPovodna || p.suma}`; (skupiny[ks] = skupiny[ks] || []).push(p); }
+  }
   return Object.entries(skupiny).map(([k, polozky]) => {
     polozky.sort((a, b) => a.datum.localeCompare(b.datum));
     const buduce = polozky.filter((p) => p.datum >= data.dnes);
@@ -88,8 +94,8 @@ export function kalendarPlatieb(data, rok, mesiac, zoznamSerii) {
 // Pravidelne vyzerajuce platby z poslednych 45 dni, ktore este nie su naplanovane.
 export function navrhy(data, zoznamSerii, skryte = []) {
   const nedavne = [
-    ...(data.vydavkyRok || []).filter((v) => v.zaplatene && PRAVIDELNE.test(norm(v.kategoria))).map((v) => ({ ...v, typ: 'vydavok' })),
     ...(data.prijmyRok || []).filter((p) => p.prijate && p.suma >= 10000).map((p) => ({ ...p, typ: 'prijem' })),
+    ...(data.vydavkyRok || []).filter((v) => v.zaplatene && PRAVIDELNE.test(norm(v.kategoria))).map((v) => ({ ...v, typ: 'vydavok' })),
   ].filter((p) => p.datum && dniMedzi(p.datum, data.dnes) >= 0 && dniMedzi(p.datum, data.dnes) <= 45);
   const videne = new Set();
   return nedavne.map((p) => ({ ...p, id: `${norm(p.popis)}|${p.sumaPovodna || p.suma}` })).filter((p) => {
@@ -97,7 +103,7 @@ export function navrhy(data, zoznamSerii, skryte = []) {
     videne.add(p.id);
     const suma = p.sumaPovodna || p.suma;
     // uz naplanovane pod podobnym nazvom alebo s rovnakou sumou
-    if (planovane(data).some((s) => s.typ === p.typ && (norm(s.popis) === norm(p.popis) || ((s.mena || 'CZK') === (p.mena || 'CZK') && Math.abs((s.sumaPovodna || s.suma) - suma) < 1)))) return false;
+    if (planovane(data).some((s) => s.typ === p.typ && (s.mena || 'CZK') === (p.mena || 'CZK') && Math.abs((s.sumaPovodna || s.suma) - suma) < 1)) return false;
     if (zoznamSerii.some((s) => s.typ === p.typ && s.kategoria === p.kategoria && slovo(s.popis) === slovo(p.popis) && Math.abs(s.suma - p.suma) <= p.suma * 0.2)) return false;
     // ten isty obchodnik v rozne dni a s roznou sumou nie je pravidelna platba
     return !nedavne.some((x) => x !== p && slovo(x.popis) === slovo(p.popis) && dniMedzi(p.datum, x.datum) % 7 !== 0 && Math.abs(dniMedzi(p.datum, x.datum)) < 25 && Math.abs(x.suma - p.suma) >= 1);
@@ -105,5 +111,5 @@ export function navrhy(data, zoznamSerii, skryte = []) {
     let n = 1;
     while (termin(p.datum, 'mesacne', n) < data.dnes) n++;
     return { ...p, dalsi: termin(p.datum, 'mesacne', n) };
-  }).slice(0, 8);
+  }).slice(0, 10);
 }
