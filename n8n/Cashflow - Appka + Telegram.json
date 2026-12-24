@@ -3929,6 +3929,94 @@
         19768,
         12740
       ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Presuny"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "name": "Prehlad - Presuny",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        18484,
+        14784
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "id": "9141e7b6-c953-4479-b396-2d7dab8fe394",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cashflow_majetok_historia"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sheet_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "6eb361af-7fc2-4e6e-b647-f8ec3b9a3931",
+      "name": "Prehlad - Historia majetku",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        18704,
+        14784
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Doplní do dát pre appku presuny medzi účtami (záložka Presuny) a uložené denné stavy majetku – pre obrazovku Grafy.\n// Ak sa niečo z toho nenačíta, prehľad príde bez toho a appka si poradí.\nconst prehlad = $('Prehlad - spocitat').first().json;\nconst data = prehlad.data;\nconst riadky = (uzol) => $(uzol).all().map((i) => i.json);\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  const n = parseFloat(String(v ?? '').replace(/[\\s\\u00a0]/g, '').replace(/Kč|€/g, '').replace(',', '.'));\n  return Number.isFinite(n) ? n : 0;\n};\nconst datumIso = (v) => {\n  const s = String(v ?? '').trim();\n  let m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  m = s.match(/^\\d{4}-\\d{2}-\\d{2}/);\n  return m ? m[0] : null;\n};\nlet presunyRok = null;\ntry {\n  const r = riadky('Prehlad - Presuny');\n  if (!r.some((x) => x && x.error)) {\n    presunyRok = r.map((x) => {\n      const datum = datumIso(x['Dátum']);\n      if (!datum || Number(datum.slice(0, 4)) !== data.rok || !x['Z účtu'] || !x['Do účtu']) return null;\n      const mena = String(x['Mena sumy'] || '').trim().toUpperCase() || 'CZK';\n      const czk = num(x['Suma Kč']) || num(x['Suma (cez vzorec)']) || num(x['Suma']) * (data.kurzy[mena] || 0);\n      return { mesiac: Number(datum.slice(5, 7)), datum, z: String(x['Z účtu']).trim(), na: String(x['Do účtu']).trim(),\n        suma: Math.round(czk * 100) / 100, vykonane: x['Vykonané?'] === true || String(x['Vykonané?']).toUpperCase() === 'TRUE' };\n    }).filter(Boolean);\n  }\n} catch (e) { presunyRok = null; }\nlet majetokHistoria = [];\ntry {\n  majetokHistoria = riadky('Prehlad - Historia majetku').filter((x) => x && x.datum && typeof x.majetok_czk === 'number')\n    .map((x) => ({ datum: x.datum, majetok: x.majetok_czk }));\n} catch (e) { majetokHistoria = []; }\nreturn [{ json: { ...prehlad, data: { ...data, presunyRok, majetokHistoria } } }];"
+      },
+      "id": "150e4ff2-7251-4db6-88b0-553ab54f26d3",
+      "name": "Prehlad - doplnit grafy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        18924,
+        14584
+      ]
     }
   ],
   "pinData": {},
@@ -4691,7 +4779,7 @@
       "main": [
         [
           {
-            "node": "Odpoved - kam?",
+            "node": "Prehlad - Presuny",
             "type": "main",
             "index": 0
           }
@@ -5587,6 +5675,39 @@
         [
           {
             "node": "Sheet - Oznacit prijem ako prijaty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Presuny": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - Historia majetku",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Historia majetku": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - doplnit grafy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - doplnit grafy": {
+      "main": [
+        [
+          {
+            "node": "Odpoved - kam?",
             "type": "main",
             "index": 0
           }

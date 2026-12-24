@@ -150,3 +150,16 @@ Prehľad → karta **Účty** → **Upraviť**: pridáš účet (názov, mena, p
 * Zmazanie vyčistí len názov, menu a počiatočný stav (vzorce v riadku ostanú pre ďalší účet). Staršie platby si názov ponechajú.
 * Zoznam účtov pre AI (bločky, príkazy) sa odteraz berie z hárku Účty, nie zo stĺpca `ucty` v tabuľke Používatelia (ten sa použije, len ak je hárok prázdny).
   Keď v príkaze nenapíšeš menu, použije sa mena účtu (napr. „obed 12 z Revolut EUR“ = 12 €).
+
+## Grafy v appke (tok peňazí, kalendár, majetok)
+* **Tok peňazí** a **Kalendár** počíta appka z príjmov a výdavkov, ktoré už dostáva. Uzol *Prehlad - Presuny* k nim pridáva presuny (`presunyRok`), aby bolo v toku vidno investície a sporenie zvlášť.
+  Druh účtu sa určuje podľa názvu: „invest…“, „trading…“, „krypto…“ sú investície, „spor…“ a „rezerv…“ sporenie, ostatné sú bežné účty.
+* **Vývoj majetku** berie uložené denné stavy (`majetokHistoria`) z data table **cashflow_majetok_historia**. Kde stav chýba, appka ho odhadne z príjmov a výdavkov a nakreslí čiarkovane.
+
+Nastavenie (raz):
+1. n8n → **Data tables** → vytvor `cashflow_majetok_historia` so stĺpcami `sheet_id` (string), `datum` (string), `majetok_czk` (number), `ucty` (string).
+2. Naimportuj `n8n/Cashflow - Denny stav majetku.json` a publikuj ho. Každý deň o 23:40 uloží stav účtov každého používateľa.
+3. V hlavnom workflowe pridaj za *Prehlad - spocitat* uzly *Prehlad - Presuny* → *Prehlad - Historia majetku* → *Prehlad - doplnit grafy* (nájdeš ich v `n8n/Cashflow - Appka + Telegram.json`) a posledný napoj na *Odpoved - kam?*.
+   Celý súbor cez bežiaci workflow neimportuj, v n8n sú aj novšie úpravy.
+
+Bez týchto krokov grafy fungujú tiež, len bez vetiev investícií a sporenia a s odhadom namiesto uloženej histórie.

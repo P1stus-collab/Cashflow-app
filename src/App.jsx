@@ -4,7 +4,7 @@ import { DEMO, nacitajPrehlad } from './api';
 import Login from './Login';
 import Prehlad from './Prehlad';
 import Pridat from './Pridat';
-import Prognoza from './Prognoza';
+import Grafy from './Grafy';
 import Platby from './Platby';
 import Kategorie from './Kategorie';
 import Ciele from './Ciele';
@@ -15,7 +15,7 @@ const TABY = [
   { id: 'prehlad', nazov: 'Prehľad', Icon: IconPrehlad },
   { id: 'kategorie', nazov: 'Kategórie', Icon: IconKategorie },
   { id: 'ciele', nazov: 'Ciele', Icon: IconCiele },
-  { id: 'prognoza', nazov: 'Prognóza', Icon: IconPrognoza },
+  { id: 'grafy', nazov: 'Grafy', Icon: IconPrognoza },
   { id: 'pridat', nazov: 'Pridať', Icon: IconPridat },
   { id: 'platby', nazov: 'Platby', Icon: IconPlatby },
   // na mobile nie je v spodnom menu (je tam už 6 položiek) – otvára sa tlačidlom v hornej lište
@@ -24,6 +24,7 @@ const TABY = [
 
 function tabZAdresy() {
   const t = location.hash.slice(1);
+  if (t === 'prognoza') return t; // prognoza je pohlad v zalozke Grafy
   return TABY.some((x) => x.id === t) ? t : 'prehlad';
 }
 
@@ -81,6 +82,8 @@ export default function App() {
     nacitaj();
   }, [nacitaj, odhlasit]);
 
+  const tabMenu = tab === 'prognoza' ? 'grafy' : tab;
+
   if (!user) return <Login onLogin={(u) => { setLoginSprava(null); const z = ulozeneData(u.email); setUlozene(z); setData(z?.data ?? null); setUser(u); }} sprava={loginSprava} />;
 
   return (
@@ -88,7 +91,7 @@ export default function App() {
       <nav className="bocne-menu" aria-label="Hlavné menu">
         <div className="logo">cashflow</div>
         {TABY.map(({ id, nazov, Icon }) => (
-          <a key={id} href={`#${id}`} className={tab === id ? 'aktivny' : ''} aria-current={tab === id ? 'page' : undefined}
+          <a key={id} href={`#${id}`} className={tabMenu === id ? 'aktivny' : ''} aria-current={tabMenu === id ? 'page' : undefined}
             onClick={(e) => { e.preventDefault(); setTab(id); }}><Icon />{nazov}</a>
         ))}
         <div className="pouzivatel">
@@ -103,7 +106,7 @@ export default function App() {
         <header className="horna-lista">
           <div>
             <span className="datum">{new Date().toLocaleDateString('sk-SK', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-            <strong>{TABY.find((t) => t.id === tab).nazov}</strong>
+            <strong>{TABY.find((t) => t.id === tabMenu).nazov}</strong>
           </div>
           <div className="horna-akcie">
             {DEMO && <span className="stitok">Ukážka</span>}
@@ -136,8 +139,8 @@ export default function App() {
           <Kategorie data={data} onZapisane={poZapise} />
         ) : tab === 'ciele' ? (
           <Ciele data={data} onZapisane={poZapise} />
-        ) : tab === 'prognoza' ? (
-          <Prognoza data={data} />
+        ) : tabMenu === 'grafy' ? (
+          <Grafy data={data} prognoza={tab === 'prognoza'} onTab={setTab} />
         ) : (
           <Platby data={data} onZapisane={poZapise} />
         )}
@@ -145,7 +148,7 @@ export default function App() {
 
       <nav className="spodne-menu" aria-label="Spodné menu">
         {TABY.filter((t) => t.len !== 'pc').map(({ id, nazov, Icon }) => (
-          <a key={id} href={`#${id}`} className={tab === id ? 'aktivny' : ''} aria-current={tab === id ? 'page' : undefined}
+          <a key={id} href={`#${id}`} className={tabMenu === id ? 'aktivny' : ''} aria-current={tabMenu === id ? 'page' : undefined}
             onClick={(e) => { e.preventDefault(); setTab(id); }}><Icon />{nazov}</a>
         ))}
       </nav>

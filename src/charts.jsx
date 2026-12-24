@@ -188,3 +188,134 @@ export function KolacGraf({ polozky, stred, podStred, vybrana, onVyber, velkost 
     </div>
   );
 }
+
+const FARBA_ZOSTATOK = '#15803D';
+const FARBA_ZUCTOV = '#6B7280';
+const skratNazov = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+function Prud({ x0, y0, x1, y1, h, farba, popis }) {
+  const m = (x0 + x1) / 2;
+  return (
+    <path d={`M${x0},${y0}C${m},${y0} ${m},${y1} ${x1},${y1}V${y1 + h}C${m},${y1 + h} ${m},${y0 + h} ${x0},${y0 + h}Z`} fill={farba} className="prud"><title>{popis}</title></path>
+  );
+}
+
+// uzly pod sebou; kazdy ma aspon `min` px, aby sa popisky neprekryvali
+function rozloz(uzly, k, min, medzera, odY) {
+  let y = odY;
+  return uzly.map((u) => {
+    const h = Math.max(1.5, u.suma * k), miesto = Math.max(h, min);
+    const r = { ...u, h, y: y + (miesto - h) / 2 };
+    y += miesto + medzera;
+    r.koniec = y - medzera;
+    return r;
+  });
+}
+
+// Tok penazi (Sankey): zdroje prijmu -> prijmy -> vydavky a zostatok -> kategorie. Na uzkej obrazovke len prijmy -> kam isli.
+export function TokGraf({ tok, farby }) {
+  const [ref, W] = useSirka();
+  const uzky = W < 760;
+  const vyska = uzky ? 240 : 320;
+  const k = vyska / tok.spolu;
+  const pct = (v) => `${Math.round((v / tok.spolu) * 100)} %`;
+  const zdroje = [...tok.zdroje.map((z) => ({ ...z, farba: FARBA_PRIJEM })), ...(tok.zUctov ? [{ nazov: 'Z peňazí na účtoch', suma: tok.zUctov, farba: FARBA_ZUCTOV }] : [])];
+  const kat = tok.kategorie.map((x) => ({ ...x, farba: farby(x.nazov) }));
+  const uloz = tok.ulozene.map((x) => ({ ...x, farba: FARBA_ZOSTATOK }));
+  const prudy = [], uzly = [], texty = [];
+  const uzol = (x, u) => uzly.push(<rect key={`u${uzly.length}`} x={x} y={u.y} width="8" height={u.h} rx={Math.min(2, u.h / 2)} fill={u.farba} />);
+  const prud = (x0, y0, x1, y1, h, u) => prudy.push(<Prud key={prudy.length} {...{ x0, y0, x1, y1, h }} farba={u.farba} popis={`${u.nazov}: ${kc(u.suma)} (${pct(u.suma)})`} />);
+  let H;
+
+  if (uzky) {
+    const X = Math.round(W * 0.32);
+    const ciele = rozloz([...kat, ...uloz], k, 20, 12, 6);
+    H = ciele[ciele.length - 1].koniec + 8;
+    let y = Math.max(6, (H - tok.spolu * k) / 2);
+    const zaciatok = y;
+    for (const c of ciele) {
+      prud(8, y, X, c.y, c.h, c); uzol(X, c); y += c.suma * k;
+      const t = c.y + c.h / 2 + 4.5;
+      texty.push(<text key={texty.length} x={X + 16} y={t} className="tok-nazov">{skratNazov(c.nazov, Math.floor((W - X - 96) / 7))}</text>, <text key={texty.length + 1} x={W} y={t} textAnchor="end" className="tok-suma">{kc(c.suma)}</text>);
+    }
+    uzol(0, { y: zaciatok, h: tok.prijmySpolu * k, farba: FARBA_PRIJEM });
+    if (tok.zUctov) uzol(0, { y: zaciatok + tok.prijmySpolu * k + 1, h: tok.zUctov * k - 1, farba: FARBA_ZUCTOV });
+  } else {
+    const X = [0, W * 0.27, W * 0.54, W * 0.77].map(Math.round);
+    const maVydavky = tok.vydavkySpolu > 0;
+    const c3 = rozloz(kat, k, 20, 10, 8);
+    const vyd = maVydavky ? { nazov: 'Výdavky', suma: tok.vydavkySpolu, farba: FARBA_VYDAVOK, y: 14, h: tok.vydavkySpolu * k } : null;
+    // zostatok az pod kategoriami, aby cez jeho popisky nesli prudy
+    const c2 = rozloz(uloz, k, 36, 12, maVydavky ? Math.max(vyd.y + vyd.h, c3[c3.length - 1].koniec) + 14 : 14);
+    const c0 = rozloz(zdroje, k, 38, 14, 8);
+    H = Math.max(c0[c0.length - 1]?.koniec || 0, c2[c2.length - 1]?.koniec || 0, c3[c3.length - 1]?.koniec || 0, vyska + 16) + 8;
+    const stred = { nazov: tok.zUctov ? 'Spolu' : 'Príjmy spolu', suma: tok.spolu, farba: FARBA_PRIJEM, y: (H - vyska) / 2, h: vyska };
+    const popisok = (x, u, dva = true) => {
+      const t = u.y + u.h / 2;
+      texty.push(dva
+        ? <g key={texty.length}><text x={x + 18} y={t - 3} className="tok-nazov">{skratNazov(u.nazov, 26)}</text><text x={x + 18} y={t + 14} className="tok-suma">{kc(u.suma)}<tspan className="tok-pct"> · {pct(u.suma)}</tspan></text></g>
+        : <text key={texty.length} x={x + 18} y={t + 5} className="tok-suma"><tspan className="tok-nazov">{skratNazov(u.nazov, 14)}</tspan> {kc(u.suma)}<tspan className="tok-pct"> · {pct(u.suma)}</tspan></text>);
+    };
+    let y = stred.y;
+    for (const z of c0) { prud(X[0] + 8, z.y, X[1], y, z.h, z); uzol(X[0], z); popisok(X[0], z); y += z.suma * k; }
+    uzol(X[1], stred); popisok(X[1], stred);
+    y = stred.y;
+    for (const u of [...(vyd ? [vyd] : []), ...c2]) { prud(X[1] + 8, y, X[2], u.y, u.h, u); uzol(X[2], u); popisok(X[2], u); y += u.suma * k; }
+    y = vyd?.y;
+    for (const c of c3) { prud(X[2] + 8, y, X[3], c.y, c.h, c); uzol(X[3], c); popisok(X[3], c, false); y += c.suma * k; }
+  }
+  const popis = `Tok peňazí: príjmy ${kc(tok.prijmySpolu)}, výdavky ${kc(tok.vydavkySpolu)}. ${[...tok.kategorie, ...tok.ulozene].map((x) => `${x.nazov} ${kc(x.suma)}`).join(', ')}`;
+  return (
+    <div className="graf" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={popis}>{prudy}{uzly}{texty}</svg>
+    </div>
+  );
+}
+
+// Skutocny vyvoj majetku; useky, ktore zacinaju odhadom, su ciarkovane.
+export function MajetokHistoriaGraf({ body, vyska = 230 }) {
+  const [hover, setHover] = useState(null);
+  const [ref, W] = useSirka();
+  const H = vyska, L = 56, R = 16, T = 14, B = 28;
+  const max = niceMax(Math.max(...body.map((b) => b.stav), 0) * 1.05);
+  const lo = Math.min(0, ...body.map((b) => b.stav));
+  const min = lo < 0 ? -niceMax(-lo) : 0;
+  const krok = (W - L - R) / (body.length - 1);
+  const x = (i) => L + krok * i;
+  const y = (v) => T + (H - T - B) * (1 - (v - min) / (max - min));
+  const dielov = [5, 4, 3].find((n) => Number.isInteger((max / n) / 10 ** Math.floor(Math.log10(max / n)))) || 2; // okruhle popisky osi
+  const ticks = min < 0 ? [min, 0, max / 2, max] : Array.from({ length: dielov + 1 }, (_, i) => (max * i) / dielov);
+  const kazdy = Math.ceil(34 / krok);
+  const h = hover != null ? body[hover] : null;
+  const posl = body.length - 1;
+  return (
+    <div className="graf" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Vývoj majetku: ${body.map((b) => `${b.popis} ${kc(b.stav)}`).join(', ')}`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#B7BCC5' : '#E6E8EC'} />
+            <text x={L - 8} y={y(t) + 4} textAnchor="end" className="osa">{tis(t)}</text>
+          </g>
+        ))}
+        <path d={`M${x(0)},${y(0)}${body.map((b, i) => `L${x(i)},${y(b.stav)}`).join('')}L${x(posl)},${y(0)}Z`} fill={FARBA_PRIJEM} fillOpacity="0.1" />
+        {body.slice(1).map((b, i) => (
+          <line key={i} x1={x(i)} y1={y(body[i].stav)} x2={x(i + 1)} y2={y(b.stav)} stroke={FARBA_PRIJEM} strokeWidth="2" strokeLinecap="round" strokeDasharray={body[i].odhad ? '5 5' : undefined} />
+        ))}
+        {h && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#8A909A" />}
+        {body.map((b, i) => (i === posl || i === hover) && <circle key={i} cx={x(i)} cy={y(b.stav)} r="5" fill={FARBA_PRIJEM} stroke="#fff" strokeWidth="2" />)}
+        {body.map((b, i) => (posl - i) % kazdy === 0 && <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className={i === posl ? 'osa aktivna' : 'osa'}>{b.label}</text>)}
+        {body.map((b, i) => (
+          <rect key={i} x={x(i) - krok / 2} y={0} width={krok} height={H} fill="transparent"
+            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(hover === i ? null : i)} />
+        ))}
+      </svg>
+      {h && (
+        <div className="tooltip" style={{ left: `${Math.min(Math.max(x(hover), 110), W - 110)}px` }}>
+          <b>{h.popis}</b>
+          <span>Majetok <b>{kc(h.stav)}</b></span>
+          {h.odhad && <span className="tt-typ">odhad</span>}
+        </div>
+      )}
+    </div>
+  );
+}
