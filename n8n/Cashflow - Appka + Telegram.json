@@ -365,7 +365,7 @@
         },
         "options": {
           "maxOutputTokens": 8192,
-          "systemMessage": "DOPLNOK K PRAVIDLAM V SPRAVE (ma prednost): Do JSON objektu pridaj aj kluc \"polozky\" (array alebo null). Pri intente \"novy_vydavok\" plati: (1) pole \"ucet\" vypln LEN ak pouzivatel vyslovene napisal, odkial platil (napr. \"z cashu\", \"hotovostou\", \"kartou\", \"z osobneho\", \"zo sporiaceho\"), inak vrat null - NEHADAJ, system sa ho na ucet opyta. (2) Ak sprava obsahuje VIAC samostatnych vydavkov naraz (napr. \"kava 80, obed 250, benzin 1200\", \"kava 3€ a obed 12€\", alebo kazdy na novom riadku), pouzi intent \"novy_vydavok\" a KAZDY vydavok vrat ako samostatny objekt v poli \"polozky\": [{\"kategoria\": ..., \"popis\": ..., \"suma\": ..., \"mena\": ..., \"ucet\": ..., \"dlh\": ..., \"poznamka\": ...}, ...]. Kazda polozka ma vlastnu kategoriu, strucny popis (napr. \"kava\") a sumu; pravidla pre polia (kategorie, mena, ucet) su rovnake ako v sprave. Top-level \"suma\" je sucet poloziek. Ak pouzivatel uviedol jeden ucet pre vsetko (napr. \"vsetko z cashu\"), vypln ho v top-level \"ucet\" aj v kazdej polozke; ak pri niektorej polozke spomenul iny ucet, daj ho len do tej polozky. Pri jednom vydavku moze byt \"polozky\" null. Stale vrat VYHRADNE jeden platny JSON objekt."
+          "systemMessage": "=DOPLNOK K PRAVIDLAM V SPRAVE (ma prednost): Do JSON objektu pridaj aj kluc \"polozky\" (array alebo null). Pri intente \"novy_vydavok\" plati: (1) pole \"ucet\" vypln LEN ak pouzivatel vyslovene napisal, odkial platil (napr. \"z cashu\", \"hotovostou\", \"kartou\", \"z osobneho\", \"zo sporiaceho\"), inak vrat null - NEHADAJ, system sa ho na ucet opyta. (2) Ak sprava obsahuje VIAC samostatnych vydavkov naraz (napr. \"kava 80, obed 250, benzin 1200\", \"kava 3€ a obed 12€\", alebo kazdy na novom riadku), pouzi intent \"novy_vydavok\" a KAZDY vydavok vrat ako samostatny objekt v poli \"polozky\": [{\"kategoria\": ..., \"popis\": ..., \"suma\": ..., \"mena\": ..., \"ucet\": ..., \"dlh\": ..., \"poznamka\": ...}, ...]. Kazda polozka ma vlastnu kategoriu, strucny popis (napr. \"kava\") a sumu; pravidla pre polia (kategorie, mena, ucet) su rovnake ako v sprave. Top-level \"suma\" je sucet poloziek. Ak pouzivatel uviedol jeden ucet pre vsetko (napr. \"vsetko z cashu\"), vypln ho v top-level \"ucet\" aj v kazdej polozke; ak pri niektorej polozke spomenul iny ucet, daj ho len do tej polozky. Pri jednom vydavku moze byt \"polozky\" null. (3) MIESANA SPRAVA: ak sprava obsahuje naraz rozne druhy zapisov (vydavok, prevod medzi vlastnymi uctami, prijem, zaplatenie planovanej platby) alebo viac prevodov/prijmov, pouzi intent \"viac_zapisov\" a kazdy zapis daj ako samostatny objekt do \"polozky\". KAZDA polozka (aj pri \"novy_vydavok\") ma navyse kluc \"typ\": \"vydavok\" | \"presun\" | \"prijem\" | \"zaplatene\". \"presun\" = peniaze medzi VLASTNYMI uctami pouzivatela, aj vyber z bankomatu (do hotovostneho uctu) a vklad na sporenie; NIKDY to nie je vydavok; vypln \"z_uctu\" a \"do_uctu\" (ktory ucet nie je spomenuty, nechaj null), kategoria null. \"zaplatene\" = pravidelna planovana platba bez ohladu na to, ci je napisana suma (najom, splatka, predplatne); do \"poznamka\" daj klucove slovo (napr. \"najom\") a vypln kategoria. \"prijem\" = prijate peniaze; \"popis\" je zdroj. Peniaze poslane INEJ osobe su \"vydavok\", nie \"presun\". Priklad: \"previedol som 500 zo sporiaceho a v restauracii som nechal 550\" -> intent \"viac_zapisov\", polozky: [{\"typ\":\"presun\",\"suma\":500,\"z_uctu\":\"Sporiaci účet\",\"do_uctu\":null}, {\"typ\":\"vydavok\",\"kategoria\":\"Jedlo\",\"popis\":\"reštaurácia\",\"suma\":550,\"ucet\":null}]. Veta \"previedol som 500 zo sporiaceho a zaplatil nimi obed 300\" NEurcuje ucet vydavku, ak ho pouzivatel nenapisal. (4) DATUM: pridaj top-level kluc \"datum\" (YYYY-MM-DD alebo null) a rovnaky kluc do kazdej polozky. Vypln ho len ked pouzivatel povie, kedy sa to stalo (\"vcera\", \"v piatok\", \"12.12.\"), inak null. Dnes je {{ $now.setLocale('sk').toFormat('cccc yyyy-MM-dd') }}; den v tyzdni pri minulom case znamena posledny taky den pred dneskom. (5) Sumy: \"5k\"/\"5 tisic\" = 5000, \"stovka\" = 100, \"2x kava po 60\" = 120. (6) Prikaz moze byt napisany hovorovo, s preklepmi, bez diakritiky, po cesky alebo ako otazka typu \"mozes mi zapisat kavu 80?\" - to je zapis, nie \"otazka\". Popis pis s diakritikou a strucne. Hypoteticke vety (\"co keby som kupil...\", \"mozem si dovolit...\") su \"otazka\". Stale vrat VYHRADNE jeden platny JSON objekt."
         }
       },
       "id": "b4643d06-b2da-422f-965d-d0b6e0346550",
@@ -387,7 +387,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Parsuje odpoved AI na textovy prikaz a normalizuje/validuje polia.\n// Novinky: viac vydavkov v jednej sprave (pole \"polozky\") a otazka na ucet, ak nie je jasny\n// (rozpracovane polozky sa drzia vo workflow static data, kym pouzivatel neodpovie).\nconst raw = $input.first().json;\nconst P = $('Pouzivatel + kategorie').first().json;\n\nlet text;\nif (raw.content && Array.isArray(raw.content.parts)) {\n  text = raw.content.parts.map((p) => p.text || '').join('\\n');\n} else {\n  text =\n    raw.content ??\n    raw.text ??\n    raw.message?.content ??\n    raw.choices?.[0]?.message?.content ??\n    JSON.stringify(raw);\n\n  if (Array.isArray(text)) {\n    text = text.map((p) => (typeof p === 'string' ? p : (p.text || ''))).join('\\n');\n  }\n}\n\nconst match = String(text).match(/\\{[\\s\\S]*\\}/);\nconst jsonString = match ? match[0] : text;\n\nlet parsed;\ntry {\n  parsed = JSON.parse(jsonString);\n} catch (e) {\n  parsed = { intent: 'neznamy' };\n}\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\n}\n\n// Diakritiku/case-insenzitivne priradenie k presnemu kanonickemu tvaru zo zoznamu\nfunction matchFromList(value, list) {\n  const n = normalize(value);\n  if (!n) return null;\n  const found = list.find((item) => normalize(item) === n);\n  return found || null;\n}\n\nconst povoleneIntenty = ['presun', 'oznacit_zaplatene', 'novy_vydavok', 'novy_prijem', 'naplanuj_vydavky', 'zoznam_ocakavanych', 'otazka', 'neznamy'];\nconst povoleneKategorie = (P.kategorie || []).map((k) => k.nazov);\nconst povoleneUcty = P.ucty || ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst uctyMeny = P.uctyMeny || {};\n\nconst kategoriaSynonyma = {\n  'najom': 'Bývanie', 'prenajom': 'Bývanie', 'byvanie': 'Bývanie', 'byt': 'Bývanie', 'energie': 'Bývanie',\n  'predplatne': 'Predplatné', 'subscription': 'Predplatné',\n  'pozicka': 'Splátka dlhu', 'uver': 'Splátka dlhu', 'splatka': 'Splátka dlhu', 'splatka dlhu': 'Splátka dlhu',\n  'kreditka': 'Splátka dlhu', 'kreditna karta': 'Splátka dlhu',\n  'jedlo': 'Jedlo', 'strava': 'Jedlo',\n  'tankovanie': 'Tankovanie', 'palivo': 'Tankovanie', 'benzin': 'Tankovanie', 'nafta': 'Tankovanie',\n  'zabava': 'Zábava', 'ostatne': 'Ostatné',\n};\n\nfunction resolveKategoria(value) {\n  const direct = matchFromList(value, povoleneKategorie);\n  if (direct) return direct;\n  const n = normalize(value);\n  if (kategoriaSynonyma[n]) return kategoriaSynonyma[n];\n  return null;\n}\n\n// mena z AI/textu -> ISO kód (CZK, EUR, USD, ...); neznáme -> CZK\nfunction normMena(v) {\n  const s = String(v || '').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\n  if (!s) return 'CZK';\n  const MAPA = { 'KC': 'CZK', 'KORUN': 'CZK', 'KORUNY': 'CZK', '€': 'EUR', 'EURO': 'EUR', 'EUR': 'EUR', '$': 'USD', 'DOLAR': 'USD', 'DOLARE': 'USD', 'USD': 'USD', '£': 'GBP', 'LIBRA': 'GBP', 'LIBRY': 'GBP', 'ZL': 'PLN', 'ZLOTY': 'PLN', 'FT': 'HUF', 'FORINT': 'HUF', 'FORINTY': 'HUF', 'CHF': 'CHF', 'FRANK': 'CHF' };\n  if (MAPA[s]) return MAPA[s];\n  return /^[A-Z]{3}$/.test(s) ? s : 'CZK';\n}\nconst cislo = (v) => typeof v === 'number' ? v : (parseFloat(String(v ?? '').replace(/\\s/g, '').replace(',', '.')) || null);\nconst r2 = (n) => Math.round(n * 100) / 100;\n\n// ---- rozpracovane polozky, ktore cakaju na odpoved \"z ktoreho uctu\" ----\nconst sd = $getWorkflowStaticData('global');\nif (!sd.cakajuceUcet || typeof sd.cakajuceUcet !== 'object') sd.cakajuceUcet = {};\nconst teraz = Date.now();\nfor (const k of Object.keys(sd.cakajuceUcet)) {\n  if (!sd.cakajuceUcet[k] || teraz - (sd.cakajuceUcet[k].cas || 0) > 2 * 60 * 60 * 1000) delete sd.cakajuceUcet[k];\n}\nconst kluc = String(P.sheetId || P.email || P.chatId || 'x');\nconst cak = sd.cakajuceUcet[kluc] || null;\nconst sprava = String(P.text || '');\nconst spravaN = normalize(sprava);\n\nfunction najdiUcet(t, moznosti) {\n  const n = normalize(t);\n  const cisloMoznosti = n.match(/^(\\d)\\s*[.)]?$/);\n  if (cisloMoznosti) return moznosti[parseInt(cisloMoznosti[1], 10) - 1] || null;\n  const tokeny = n.split(/[^a-z0-9]+/).filter(Boolean);\n  let best = null;\n  for (const u of povoleneUcty) {\n    if (normalize(u) === n) return u;\n    const slova = normalize(u).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(ucet|uct)/.test(w));\n    if (!slova.length) continue;\n    const trafene = slova.filter((w) => tokeny.some((x) => x.startsWith(w.slice(0, Math.min(5, w.length))))).length;\n    if (!trafene) continue;\n    const skore = trafene / slova.length;\n    if (!best || skore > best.skore || (skore === best.skore && slova.length < best.n)) best = { u, skore, n: slova.length };\n  }\n  if (best) return best.u;\n  if (P.hotovostUcet && tokeny.some((w) => /^(cash|kes|hotov)/.test(w))) return P.hotovostUcet;\n  if (tokeny.some((w) => /^kart/.test(w))) return P.predvolenyUcet || null;\n  return null;\n}\n\nfunction hornaMena(polozky) {\n  const ine = polozky.map((p) => p.mena || uctyMeny[p.ucet] || 'CZK').find((m) => m !== 'CZK');\n  return ine || 'CZK';\n}\n\nfunction vystup(o) {\n  return [{ json: {\n    intent: o.intent, kategoria: o.kategoria ?? null, popis: o.popis ?? null, poznamka: o.poznamka ?? null,\n    suma: o.suma ?? null, mena: o.mena || 'CZK', ucet: o.ucet ?? null, z_uctu: o.z_uctu ?? null, do_uctu: o.do_uctu ?? null,\n    dlh: o.dlh ?? null, mesiac: o.mesiac ?? null, den: o.den ?? null, polozky: o.polozky || null, odpoved: o.odpoved || null,\n  } }];\n}\n\nfunction zapisPolozky(polozky, ucet) {\n  const hotove = polozky.map((p) => ({ ...p, ucet: p.ucet || ucet }));\n  const prva = hotove[0];\n  return vystup({\n    intent: 'novy_vydavok', kategoria: prva.kategoria, popis: prva.popis, poznamka: prva.poznamka,\n    suma: r2(hotove.reduce((s, p) => s + p.suma, 0)), mena: hornaMena(hotove), ucet,\n    dlh: prva.dlh, polozky: hotove,\n  });\n}\n\nfunction zoznamUctov(moznosti) {\n  return moznosti.map((u, i) => `${i + 1}. ${u}`).join('\\n');\n}\n\n// 1) Odpoved na otazku \"z ktoreho uctu\" (len kratka sprava bez sumy a bez otaznika)\nif (cak) {\n  if (/^(zrus|storno|nic|nie\\b|nezapisuj|netreba)/.test(spravaN)) {\n    delete sd.cakajuceUcet[kluc];\n    return vystup({ intent: 'zrusene', odpoved: '👍 Dobre, nič som nezapísal.' });\n  }\n  const vyzeraAkoOdpoved = !/\\d{2,}/.test(sprava) && !sprava.trim().endsWith('?') && spravaN.split(/\\s+/).length <= 5;\n  const ucet = !vyzeraAkoOdpoved ? null : najdiUcet(sprava, cak.moznosti || povoleneUcty);\n  if (ucet) {\n    delete sd.cakajuceUcet[kluc];\n    return zapisPolozky(cak.polozky, ucet);\n  }\n}\n\n// 2) Bezne spracovanie prikazu\nlet intent = povoleneIntenty.includes(parsed.intent) ? parsed.intent : 'neznamy';\nlet kategoria = resolveKategoria(parsed.kategoria);\nlet mena = normMena(parsed.mena);\nlet suma = cislo(parsed.suma);\nconst ucet = matchFromList(parsed.ucet, povoleneUcty);\nconst zUctu = matchFromList(parsed.z_uctu, povoleneUcty);\nconst doUctu = matchFromList(parsed.do_uctu, povoleneUcty);\nif (!parsed.mena) mena = uctyMeny[ucet || zUctu] || 'CZK';\nlet den = typeof parsed.den === 'number' ? parsed.den : (parseInt(parsed.den) || null);\nif (den != null && (den < 1 || den > 31)) den = null;\n\nif (intent === 'novy_vydavok') {\n  const zdroj = Array.isArray(parsed.polozky) && parsed.polozky.length\n    ? parsed.polozky\n    : [{ kategoria: parsed.kategoria, popis: parsed.popis, poznamka: parsed.poznamka, suma: parsed.suma, mena: parsed.mena, ucet: parsed.ucet, dlh: parsed.dlh }];\n  const polozky = zdroj.filter((p) => p && typeof p === 'object').map((p) => ({\n    kategoria: resolveKategoria(p.kategoria) || 'Ostatné',\n    popis: p.popis || null,\n    poznamka: p.poznamka || null,\n    suma: cislo(p.suma),\n    mena: p.mena ? normMena(p.mena) : null, // null = mena uctu (doplni sa, ked je ucet jasny)\n    ucet: matchFromList(p.ucet, povoleneUcty) || ucet,\n    dlh: p.dlh || null,\n  })).filter((p) => p.suma && p.suma > 0);\n\n  if (!polozky.length) {\n    intent = 'neznamy';\n  } else if (polozky.some((p) => !p.ucet)) {\n    // ucet nie je jasny -> opytat sa a polozky si zapamatat\n    const moznosti = povoleneUcty.slice(0, 9);\n    sd.cakajuceUcet[kluc] = { cas: teraz, polozky, moznosti };\n    const riadky = polozky.map((p) => `• ${p.popis || p.kategoria} — ${p.suma} ${p.mena || ''}`.trim()).join('\\n');\n    const odpoved = `💳 Z ktorého účtu si to platil?\\n${zoznamUctov(moznosti)}\\n\\nNapíš číslo alebo názov účtu (napr. „1“ alebo „cash“) a zapíšem:\\n${riadky}`;\n    return vystup({ intent: 'opytat_ucet', odpoved, polozky });\n  } else {\n    return zapisPolozky(polozky, ucet);\n  }\n}\n\n// Cakame na ucet, ale sprava nie je ani ucet, ani novy prikaz -> zopakovat otazku\nif (cak && intent === 'neznamy') {\n  const odpoved = `Nenašiel som taký účet 🤔 Vyber prosím jeden:\\n${zoznamUctov(cak.moznosti || povoleneUcty)}\\n\\n(alebo napíš „zrušiť“)`;\n  return vystup({ intent: 'opytat_ucet', odpoved });\n}\n\nif (intent === 'presun' && (!suma || !zUctu || !doUctu)) intent = 'neznamy';\nif (intent === 'oznacit_zaplatene' && !kategoria) intent = 'neznamy';\nif (intent === 'novy_prijem' && !suma) intent = 'neznamy';\nif (intent === 'naplanuj_vydavky' && (!suma || !den)) intent = 'neznamy';\nif (intent === 'naplanuj_vydavky' && !kategoria) kategoria = 'Ostatné';\n\nreturn vystup({\n  intent, kategoria, popis: parsed.popis || null, poznamka: parsed.poznamka || null, suma, mena, ucet,\n  z_uctu: zUctu, do_uctu: doUctu, dlh: parsed.dlh || null, mesiac: parsed.mesiac || null, den,\n});\n"
+        "jsCode": "// Parsuje odpoved AI na textovy prikaz a normalizuje/validuje polia.\n// Novinky: viac vydavkov v jednej sprave (pole \"polozky\") a otazka na ucet, ak nie je jasny\n// (rozpracovane polozky sa drzia vo workflow static data, kym pouzivatel neodpovie).\n// Jedna sprava moze miesat vydavky, prevody medzi vlastnymi uctami, prijmy a zaplatenie planovanej platby\n// (polozka.typ) -> intent \"viac_zapisov\" ide do vetvy \"Viac - ...\". Polozka moze mat aj vlastny datum.\nconst raw = $input.first().json;\nconst P = $('Pouzivatel + kategorie').first().json;\n\nlet text;\nif (raw.content && Array.isArray(raw.content.parts)) {\n  text = raw.content.parts.map((p) => p.text || '').join('\\n');\n} else {\n  text =\n    raw.content ??\n    raw.text ??\n    raw.message?.content ??\n    raw.choices?.[0]?.message?.content ??\n    JSON.stringify(raw);\n\n  if (Array.isArray(text)) {\n    text = text.map((p) => (typeof p === 'string' ? p : (p.text || ''))).join('\\n');\n  }\n}\n\nconst match = String(text).match(/\\{[\\s\\S]*\\}/);\nconst jsonString = match ? match[0] : text;\n\nlet parsed;\ntry {\n  parsed = JSON.parse(jsonString);\n} catch (e) {\n  parsed = { intent: 'neznamy' };\n}\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\n}\n\n// Diakritiku/case-insenzitivne priradenie k presnemu kanonickemu tvaru zo zoznamu\nfunction matchFromList(value, list) {\n  const n = normalize(value);\n  if (!n) return null;\n  const found = list.find((item) => normalize(item) === n);\n  return found || null;\n}\n\nconst povoleneIntenty = ['presun', 'oznacit_zaplatene', 'novy_vydavok', 'novy_prijem', 'naplanuj_vydavky', 'zoznam_ocakavanych', 'otazka', 'viac_zapisov', 'neznamy'];\nconst povoleneKategorie = (P.kategorie || []).map((k) => k.nazov);\nconst povoleneUcty = P.ucty || ['Osobný účet', 'Sporiaci účet', 'Investície', 'Cash'];\nconst uctyMeny = P.uctyMeny || {};\n\nconst kategoriaSynonyma = {\n  'najom': 'Bývanie', 'prenajom': 'Bývanie', 'byvanie': 'Bývanie', 'byt': 'Bývanie', 'energie': 'Bývanie',\n  'predplatne': 'Predplatné', 'subscription': 'Predplatné',\n  'pozicka': 'Splátka dlhu', 'uver': 'Splátka dlhu', 'splatka': 'Splátka dlhu', 'splatka dlhu': 'Splátka dlhu',\n  'kreditka': 'Splátka dlhu', 'kreditna karta': 'Splátka dlhu',\n  'jedlo': 'Jedlo', 'strava': 'Jedlo',\n  'tankovanie': 'Tankovanie', 'palivo': 'Tankovanie', 'benzin': 'Tankovanie', 'nafta': 'Tankovanie',\n  'zabava': 'Zábava', 'ostatne': 'Ostatné',\n};\n\nfunction resolveKategoria(value) {\n  const direct = matchFromList(value, povoleneKategorie);\n  if (direct) return direct;\n  const n = normalize(value);\n  if (kategoriaSynonyma[n]) return kategoriaSynonyma[n];\n  return null;\n}\n\n// mena z AI/textu -> ISO kód (CZK, EUR, USD, ...); neznáme -> CZK\nfunction normMena(v) {\n  const s = String(v || '').trim().toUpperCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n  if (!s) return 'CZK';\n  const MAPA = { 'KC': 'CZK', 'KORUN': 'CZK', 'KORUNY': 'CZK', '€': 'EUR', 'EURO': 'EUR', 'EUR': 'EUR', '$': 'USD', 'DOLAR': 'USD', 'DOLARE': 'USD', 'USD': 'USD', '£': 'GBP', 'LIBRA': 'GBP', 'LIBRY': 'GBP', 'ZL': 'PLN', 'ZLOTY': 'PLN', 'FT': 'HUF', 'FORINT': 'HUF', 'FORINTY': 'HUF', 'CHF': 'CHF', 'FRANK': 'CHF' };\n  if (MAPA[s]) return MAPA[s];\n  return /^[A-Z]{3}$/.test(s) ? s : 'CZK';\n}\nconst cislo = (v) => typeof v === 'number' ? v : (parseFloat(String(v ?? '').replace(/\\s/g, '').replace(',', '.')) || null);\nconst r2 = (n) => Math.round(n * 100) / 100;\nconst dnesIso = $now.toFormat('yyyy-MM-dd');\n// datum od AI: len platny den v rozmedzi rok dozadu az rok dopredu, inak dnes\nfunction normDatum(v) {\n  const m = String(v || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  if (!m) return dnesIso;\n  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));\n  if (d.toISOString().slice(0, 10) !== m[0]) return dnesIso;\n  return Math.abs(d - new Date(`${dnesIso}T00:00:00Z`)) <= 366 * 86400000 ? m[0] : dnesIso;\n}\n\n// ---- rozpracovane polozky, ktore cakaju na odpoved \"z ktoreho uctu\" ----\nconst sd = $getWorkflowStaticData('global');\nif (!sd.cakajuceUcet || typeof sd.cakajuceUcet !== 'object') sd.cakajuceUcet = {};\nconst teraz = Date.now();\nfor (const k of Object.keys(sd.cakajuceUcet)) {\n  if (!sd.cakajuceUcet[k] || teraz - (sd.cakajuceUcet[k].cas || 0) > 2 * 60 * 60 * 1000) delete sd.cakajuceUcet[k];\n}\nconst kluc = String(P.sheetId || P.email || P.chatId || 'x');\nconst cak = sd.cakajuceUcet[kluc] || null;\nconst sprava = String(P.text || '');\nconst spravaN = normalize(sprava);\n\nfunction najdiUcet(t, moznosti) {\n  const n = normalize(t);\n  const cisloMoznosti = n.match(/^(\\d)\\s*[.)]?$/);\n  if (cisloMoznosti) return moznosti[parseInt(cisloMoznosti[1], 10) - 1] || null;\n  const tokeny = n.split(/[^a-z0-9]+/).filter(Boolean);\n  let best = null;\n  for (const u of povoleneUcty) {\n    if (normalize(u) === n) return u;\n    const slova = normalize(u).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^(ucet|uct)/.test(w));\n    if (!slova.length) continue;\n    const trafene = slova.filter((w) => tokeny.some((x) => x.startsWith(w.slice(0, Math.min(5, w.length))))).length;\n    if (!trafene) continue;\n    const skore = trafene / slova.length;\n    if (!best || skore > best.skore || (skore === best.skore && slova.length < best.n)) best = { u, skore, n: slova.length };\n  }\n  if (best) return best.u;\n  if (P.hotovostUcet && tokeny.some((w) => /^(cash|kes|hotov)/.test(w))) return P.hotovostUcet;\n  if (tokeny.some((w) => /^kart/.test(w))) return P.predvolenyUcet || null;\n  return null;\n}\n\nfunction hornaMena(polozky) {\n  const ine = polozky.map((p) => p.mena || uctyMeny[p.ucet] || 'CZK').find((m) => m !== 'CZK');\n  return ine || 'CZK';\n}\n\nfunction vystup(o) {\n  return [{ json: {\n    intent: o.intent, kategoria: o.kategoria ?? null, popis: o.popis ?? null, poznamka: o.poznamka ?? null,\n    suma: o.suma ?? null, mena: o.mena || 'CZK', ucet: o.ucet ?? null, z_uctu: o.z_uctu ?? null, do_uctu: o.do_uctu ?? null,\n    dlh: o.dlh ?? null, mesiac: o.mesiac ?? null, den: o.den ?? null, datum: o.datum || dnesIso, preskocene: o.preskocene || [], polozky: o.polozky || null, odpoved: o.odpoved || null,\n  } }];\n}\n\nconst potrebujeUcet = (p) => p.typ === 'vydavok' && !p.ucet;\n\n// Rozhodne, ktorou vetvou sa polozky zapisu\nfunction zapisPolozky(polozky, ucet, preskocene) {\n  const hotove = polozky.map((p) => (potrebujeUcet(p) ? { ...p, ucet } : p));\n  const prva = hotove[0];\n  const cudzieMeny = new Set(hotove.map((p) => p.mena || uctyMeny[p.ucet] || 'CZK').filter((m) => m !== 'CZK'));\n  if (hotove.every((p) => p.typ === 'vydavok') && cudzieMeny.size <= 1) {\n    return vystup({\n      intent: 'novy_vydavok', kategoria: prva.kategoria, popis: prva.popis, poznamka: prva.poznamka,\n      suma: r2(hotove.reduce((s, p) => s + p.suma, 0)), mena: hornaMena(hotove), ucet,\n      dlh: prva.dlh, datum: prva.datum, polozky: hotove, preskocene,\n    });\n  }\n  return vystup({ intent: 'viac_zapisov', ucet, polozky: hotove, preskocene });\n}\n\n// Prevod: chybajuca strana = hlavny ucet (\"previedol som 500 zo sporiaceho\" -> na osobny)\nfunction doplnUcty(z, na) {\n  const hlavny = P.predvolenyUcet || null;\n  if (z && !na && z !== hlavny) na = hlavny;\n  if (na && !z && na !== hlavny) z = hlavny;\n  return z && na && z !== na ? { z, na } : null;\n}\n\n// Poistka: AI obcas vrati \"prevod zo sporiaceho\" ako vydavok\nfunction prevodZPopisu(p) {\n  const m = normalize(p.popis).match(/^(?:prevod|presun|preposlane|previedol som)\\s+(zo|z|na|do)\\s+(\\S+)(?:\\s+(?:ucet|uctu))?$/);\n  const u = m && najdiUcet(m[2], []);\n  if (!u) return null;\n  return /^z/.test(m[1]) ? doplnUcty(u, null) : doplnUcty(null, u);\n}\n\nfunction popisPolozky(p) {\n  const suma = p.suma ? ` — ${p.suma} ${p.mena || ''}`.trimEnd() : '';\n  if (p.typ === 'presun') return `• prevod ${p.z_uctu} → ${p.do_uctu}${suma}`;\n  if (p.typ === 'prijem') return `• príjem: ${p.popis || 'príjem'}${suma}`;\n  return `• ${p.popis || p.kategoria}${suma}`;\n}\n\nfunction zoznamUctov(moznosti) {\n  return moznosti.map((u, i) => `${i + 1}. ${u}`).join('\\n');\n}\n\n// 1) Odpoved na otazku \"z ktoreho uctu\" (len kratka sprava bez sumy a bez otaznika)\nif (cak) {\n  if (/^(zrus|storno|nic|nie\\b|nezapisuj|netreba)/.test(spravaN)) {\n    delete sd.cakajuceUcet[kluc];\n    return vystup({ intent: 'zrusene', odpoved: '👍 Dobre, nič som nezapísal.' });\n  }\n  const vyzeraAkoOdpoved = !/\\d{2,}/.test(sprava) && !sprava.trim().endsWith('?') && spravaN.split(/\\s+/).length <= 5;\n  const ucet = !vyzeraAkoOdpoved ? null : najdiUcet(sprava, cak.moznosti || povoleneUcty);\n  if (ucet) {\n    delete sd.cakajuceUcet[kluc];\n    return zapisPolozky(cak.polozky.map((p) => ({ typ: 'vydavok', datum: dnesIso, ...p })), ucet, cak.preskocene);\n  }\n}\n\n// 2) Bezne spracovanie prikazu\nlet intent = povoleneIntenty.includes(parsed.intent) ? parsed.intent : 'neznamy';\nlet kategoria = resolveKategoria(parsed.kategoria);\nlet mena = normMena(parsed.mena);\nlet suma = cislo(parsed.suma);\n// \"kartou\" bez nazvu uctu = hlavny ucet (len pri jednom vydavku, inak sa opytame)\nconst kartou = !(Array.isArray(parsed.polozky) && parsed.polozky.length > 1) && /\\bkart(ou|y|u)\\b/.test(spravaN);\nconst ucet = matchFromList(parsed.ucet, povoleneUcty) || (kartou && parsed.intent === 'novy_vydavok' ? P.predvolenyUcet || null : null);\nconst zUctu = matchFromList(parsed.z_uctu, povoleneUcty);\nconst doUctu = matchFromList(parsed.do_uctu, povoleneUcty);\nif (!parsed.mena) mena = uctyMeny[ucet || zUctu] || 'CZK';\nlet den = typeof parsed.den === 'number' ? parsed.den : (parseInt(parsed.den) || null);\nif (den != null && (den < 1 || den > 31)) den = null;\n\nconst TYPY = ['vydavok', 'presun', 'prijem', 'zaplatene'];\nconst maPolozky = Array.isArray(parsed.polozky) && parsed.polozky.some((p) => p && typeof p === 'object');\nconst viacTypov = maPolozky && (parsed.polozky.length > 1 || intent === 'viac_zapisov');\n\nif (intent === 'novy_vydavok' || (viacTypov && ['presun', 'novy_prijem', 'oznacit_zaplatene', 'viac_zapisov'].includes(intent))) {\n  const typPodlaIntentu = { presun: 'presun', novy_prijem: 'prijem', oznacit_zaplatene: 'zaplatene' }[intent] || 'vydavok';\n  const zdroj = maPolozky\n    ? parsed.polozky\n    : [{ typ: 'vydavok', kategoria: parsed.kategoria, popis: parsed.popis, poznamka: parsed.poznamka, suma: parsed.suma, mena: parsed.mena, ucet: parsed.ucet, dlh: parsed.dlh }];\n  const preskocene = [];\n  const polozky = [];\n  for (const p of zdroj) {\n    if (!p || typeof p !== 'object') continue;\n    let typ = TYPY.includes(p.typ) ? p.typ : typPodlaIntentu;\n    let strany = typ === 'presun' ? doplnUcty(matchFromList(p.z_uctu, povoleneUcty), matchFromList(p.do_uctu, povoleneUcty)) : null;\n    if (typ === 'vydavok' && !p.dlh) {\n      strany = prevodZPopisu(p);\n      if (strany) typ = 'presun';\n    }\n    const s = cislo(p.suma);\n    const nazov = p.popis || p.poznamka || p.kategoria || (typ === 'presun' ? 'prevod' : 'položka');\n    if (typ === 'presun' && !strany) { preskocene.push(`${nazov} (neviem, medzi ktorými účtami)`); continue; }\n    if (!(s > 0) && (typ === 'vydavok' || typ === 'presun')) { preskocene.push(`${nazov} (chýba suma)`); continue; }\n    const pUcet = matchFromList(p.ucet, povoleneUcty) || (typ === 'vydavok' ? ucet : null);\n    polozky.push({\n      typ,\n      kategoria: resolveKategoria(p.kategoria) || 'Ostatné',\n      popis: p.popis || null,\n      poznamka: p.poznamka || null,\n      suma: s > 0 ? s : null,\n      mena: p.mena ? normMena(p.mena) : (typ === 'presun' ? uctyMeny[strany.z] || 'CZK' : null), // null = mena uctu (doplni sa, ked je ucet jasny)\n      ucet: typ === 'presun' ? null : pUcet,\n      z_uctu: strany ? strany.z : null,\n      do_uctu: strany ? strany.na : null,\n      dlh: p.dlh || null,\n      datum: normDatum(p.datum || parsed.datum),\n    });\n  }\n\n  if (!polozky.length) {\n    if (preskocene.length && maPolozky) return vystup({ intent: 'nezapisane', odpoved: `🤔 Nič som nezapísal: ${preskocene.join(', ')}. Doplň to, prosím, a napíš mi to znova.` });\n    intent = 'neznamy';\n  } else if (polozky.some(potrebujeUcet)) {\n    // ucet nie je jasny -> opytat sa a polozky si zapamatat\n    const moznosti = povoleneUcty.slice(0, 9);\n    sd.cakajuceUcet[kluc] = { cas: teraz, polozky, preskocene, moznosti };\n    const bezUctu = polozky.filter(potrebujeUcet);\n    const co = polozky.length > 1 && bezUctu.length < polozky.length\n      ? ` (${bezUctu.map((p) => p.popis || p.kategoria).join(', ')})` : '';\n    const odpoved = `💳 Z ktorého účtu si to platil?${co}\\n${zoznamUctov(moznosti)}\\n\\nNapíš číslo alebo názov účtu (napr. „1“ alebo „cash“) a zapíšem:\\n${polozky.map(popisPolozky).join('\\n')}`\n      + (preskocene.length ? `\\n\\n⚠️ Nezapíšem: ${preskocene.join(', ')}` : '');\n    return vystup({ intent: 'opytat_ucet', odpoved, polozky });\n  } else {\n    return zapisPolozky(polozky, ucet, preskocene);\n  }\n}\n\n// Cakame na ucet, ale sprava nie je ani ucet, ani novy prikaz -> zopakovat otazku\nif (cak && intent === 'neznamy') {\n  const odpoved = `Nenašiel som taký účet 🤔 Vyber prosím jeden:\\n${zoznamUctov(cak.moznosti || povoleneUcty)}\\n\\n(alebo napíš „zrušiť“)`;\n  return vystup({ intent: 'opytat_ucet', odpoved });\n}\n\nif (intent === 'viac_zapisov') intent = 'neznamy';\n// pri jednom prevode je presnejsia polozka nez top-level polia (\"vybral som 2000 z bankomatu\")\nconst jeden = maPolozky && parsed.polozky[0].typ === 'presun' ? parsed.polozky[0] : {};\nconst strany = intent === 'presun'\n  ? doplnUcty(matchFromList(jeden.z_uctu, povoleneUcty), matchFromList(jeden.do_uctu, povoleneUcty)) || doplnUcty(zUctu, doUctu)\n  : null;\nif (intent === 'presun' && (!suma || !strany)) intent = 'neznamy';\nif (strany && !parsed.mena) mena = uctyMeny[strany.z] || 'CZK';\nif (intent === 'oznacit_zaplatene' && !kategoria) intent = 'neznamy';\nif (intent === 'naplanuj_vydavky' && (!suma || !den)) intent = 'neznamy';\nif (intent === 'naplanuj_vydavky' && !kategoria) kategoria = 'Ostatné';\n\nreturn vystup({\n  intent, kategoria, popis: parsed.popis || null, poznamka: parsed.poznamka || null, suma, mena, ucet,\n  z_uctu: strany ? strany.z : zUctu, do_uctu: strany ? strany.na : doUctu, datum: normDatum(parsed.datum), dlh: parsed.dlh || null, mesiac: parsed.mesiac || null, den,\n});\n"
       },
       "id": "c014293a-4bc3-4734-8987-d81ddeffa460",
       "name": "Parsovat JSON prikazu",
@@ -599,7 +599,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json;\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst today = new Date();\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nconst yyyy = today.getFullYear();\nconst datumFormatted = `${yyyy}-${mm}-${dd}`;\n\nconst sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\n\nconst row = {\n  'Dátum': datumFormatted,\n  'Z účtu': data.z_uctu,\n  'Do účtu': data.do_uctu,\n  'Suma': data.suma,\n  'Mena sumy': data.mena,\n  'Kurz': kurzKnown ? kurz : '',\n  'Suma (cez vzorec)': sumaCzk,\n  'Suma Kč': sumaCzk,\n  'Vykonané?': true,\n  'Poznámka': data.poznamka || 'Zapísané cez textový príkaz botovi',\n};\n\nlet text = `✅ Presun zapísaný: ${data.suma} ${data.mena} z \"${data.z_uctu}\" do \"${data.do_uctu}\"`;\nif (!kurzKnown) text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma/Suma Kč ostávajú prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, presunRows: [row] } }];"
+        "jsCode": "const trigger = $('Najst pouzivatela').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json;\nconst kurz = $json.kurz;\nconst kurzKnown = kurz != null;\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst dnesIso = $now.toFormat('yyyy-MM-dd');\nconst datum = data.datum || dnesIso;\n\nconst sumaCzk = kurzKnown ? round2(data.suma * kurz) : '';\n\nconst row = {\n  'Dátum': datum,\n  'Z účtu': data.z_uctu,\n  'Do účtu': data.do_uctu,\n  'Suma': data.suma,\n  'Mena sumy': data.mena,\n  'Kurz': kurzKnown ? kurz : '',\n  'Suma (cez vzorec)': sumaCzk,\n  'Suma Kč': sumaCzk,\n  'Vykonané?': datum <= dnesIso,\n  'Poznámka': data.poznamka || 'Zapísané cez textový príkaz botovi',\n};\n\nlet text = `✅ Presun zapísaný: ${data.suma} ${data.mena} z \"${data.z_uctu}\" do \"${data.do_uctu}\"${datum === dnesIso ? '' : ` · ${+datum.slice(8, 10)}. ${+datum.slice(5, 7)}.`}`;\nif (!kurzKnown) text += `\\n⚠️ Kurz ${data.mena}/CZK sa nepodarilo zistiť automaticky - Suma/Suma Kč ostávajú prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, presunRows: [row] } }];"
       },
       "id": "298eccb5-bfb7-410d-9892-ede78a727454",
       "name": "Priprav riadok presunu",
@@ -906,7 +906,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Pripravi riadky noveho vydavku (aj viac poloziek z jednej spravy) a odpoved\nconst isFallback = $json.found === false;\nconst trigger = $('Pouzivatel + kategorie').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json;\nconst kurzPrikazu = $json.kurz; // kurz pre data.mena (z Frankfurter alebo 1 pre CZK)\nconst uctyMeny = trigger.uctyMeny || {};\n\nconst typLookup = Object.fromEntries((trigger.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst today = new Date();\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nconst yyyy = today.getFullYear();\nconst datumFormatted = `${yyyy}-${mm}-${dd}`;\n\nconst viac = Array.isArray(data.polozky) && data.polozky.length > 0;\nconst polozky = viac ? data.polozky : [{\n  kategoria: data.kategoria, popis: data.popis, poznamka: data.poznamka, suma: data.suma, mena: data.mena, ucet: data.ucet, dlh: data.dlh,\n}];\n\nconst bezKurzu = new Set();\nconst hotove = polozky.map((p) => {\n  const kategoria = p.kategoria || 'Ostatné';\n  const ucet = p.ucet || data.ucet || trigger.predvolenyUcet || 'Osobný účet';\n  const mena = p.mena || (viac ? uctyMeny[ucet] : data.mena) || 'CZK';\n  const kurz = mena === 'CZK' ? 1 : (mena === data.mena && kurzPrikazu != null ? kurzPrikazu : null);\n  if (kurz == null) bezKurzu.add(mena);\n  const sumaCzk = kurz != null ? round2(p.suma * kurz) : '';\n  const popis = p.popis || (p.dlh ? `Splátka dlhu - ${p.dlh}` : kategoria);\n  return {\n    p: { ...p, kategoria, ucet, mena, popis },\n    row: {\n      'Dátum': datumFormatted,\n      'Mesiac': mm,\n      'Kategória': kategoria,\n      'Popis / položky': popis,\n      'Suma platby': p.suma,\n      'Mena platby': mena,\n      'Kurz': kurz != null ? kurz : '',\n      'Suma': sumaCzk,\n      'Suma v CZK': sumaCzk,\n      'Účet': ucet,\n      'Zdroj': 'Príkaz',\n      'Zaplatené?': true,\n      'Poznámka': p.poznamka || '',\n      'Dlh (ak splátka)': p.dlh || '',\n      'Typ': typLookup[kategoria] || 'Variabilné',\n    },\n  };\n});\nconst rows = hotove.map((h) => h.row);\n\nlet text;\nif (hotove.length === 1) {\n  const p = hotove[0].p;\n  text = `✅ Zapísané cez príkaz: ${p.popis} — ${p.suma} ${p.mena} (${p.ucet})`;\n  if (!data.ucet && !polozky[0].ucet) text += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${p.ucet}\")`;\n} else {\n  const ucty = [...new Set(hotove.map((h) => h.p.ucet))];\n  const jedenUcet = ucty.length === 1;\n  text = `✅ Zapísané ${hotove.length} položky${jedenUcet ? ` (${ucty[0]})` : ''}:\\n` +\n    hotove.map((h) => `• ${h.p.popis} — ${h.p.suma} ${h.p.mena} · ${h.p.kategoria}${jedenUcet ? '' : ` (${h.p.ucet})`}`).join('\\n');\n  const meny = [...new Set(hotove.map((h) => h.p.mena))];\n  if (meny.length === 1) text += `\\nSpolu: ${round2(hotove.reduce((s, h) => s + h.p.suma, 0))} ${meny[0]}`;\n}\nif (isFallback) text += `\\n⚠️ Nenašiel som žiadny naplánovaný výdavok pre \"${data.kategoria}\" v tomto mesiaci, tak som vytvoril nový riadok namiesto označenia existujúceho.`;\nif (bezKurzu.size) text += `\\n⚠️ Kurz ${[...bezKurzu].join(', ')}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK ostávajú pri týchto riadkoch prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, rows } }];\n"
+        "jsCode": "// Pripravi riadky noveho vydavku (aj viac poloziek z jednej spravy) a odpoved\nconst isFallback = $json.found === false;\nconst trigger = $('Pouzivatel + kategorie').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json;\nconst kurzPrikazu = $json.kurz; // kurz pre data.mena (z Frankfurter alebo 1 pre CZK)\nconst uctyMeny = trigger.uctyMeny || {};\n\nconst typLookup = Object.fromEntries((trigger.kategorie || []).map((k) => [k.nazov, k.typ]));\nif (!typLookup['Ostatné']) typLookup['Ostatné'] = 'Variabilné';\n\nfunction round2(n) { return Math.round(n * 100) / 100; }\n\nconst dnesIso = $now.toFormat('yyyy-MM-dd');\nconst datumTxt = (d) => (d === dnesIso ? '' : ` · ${+d.slice(8, 10)}. ${+d.slice(5, 7)}.`);\n\nconst viac = Array.isArray(data.polozky) && data.polozky.length > 0;\nconst polozky = viac ? data.polozky : [{\n  kategoria: data.kategoria, popis: data.popis, poznamka: data.poznamka, suma: data.suma, mena: data.mena, ucet: data.ucet, dlh: data.dlh,\n}];\n\nconst bezKurzu = new Set();\nconst hotove = polozky.map((p) => {\n  const kategoria = p.kategoria || 'Ostatné';\n  const ucet = p.ucet || data.ucet || trigger.predvolenyUcet || 'Osobný účet';\n  const mena = p.mena || (viac ? uctyMeny[ucet] : data.mena) || 'CZK';\n  const kurz = mena === 'CZK' ? 1 : (mena === data.mena && kurzPrikazu != null ? kurzPrikazu : null);\n  if (kurz == null) bezKurzu.add(mena);\n  const sumaCzk = kurz != null ? round2(p.suma * kurz) : '';\n  const datum = p.datum || data.datum || dnesIso;\n  const popis = p.popis || (p.dlh ? `Splátka dlhu - ${p.dlh}` : kategoria);\n  return {\n    p: { ...p, kategoria, ucet, mena, popis, datum },\n    row: {\n      'Dátum': datum,\n      'Mesiac': datum.slice(5, 7),\n      'Kategória': kategoria,\n      'Popis / položky': popis,\n      'Suma platby': p.suma,\n      'Mena platby': mena,\n      'Kurz': kurz != null ? kurz : '',\n      'Suma': sumaCzk,\n      'Suma v CZK': sumaCzk,\n      'Účet': ucet,\n      'Zdroj': 'Príkaz',\n      'Zaplatené?': datum <= dnesIso,\n      'Poznámka': p.poznamka || '',\n      'Dlh (ak splátka)': p.dlh || '',\n      'Typ': typLookup[kategoria] || 'Variabilné',\n    },\n  };\n});\nconst rows = hotove.map((h) => h.row);\n\nlet text;\nif (hotove.length === 1) {\n  const p = hotove[0].p;\n  text = `✅ Zapísané cez príkaz: ${p.popis} — ${p.suma} ${p.mena} (${p.ucet})${datumTxt(p.datum)}`;\n  if (!data.ucet && !polozky[0].ucet) text += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${p.ucet}\")`;\n} else {\n  const ucty = [...new Set(hotove.map((h) => h.p.ucet))];\n  const jedenUcet = ucty.length === 1;\n  text = `✅ Zapísané ${hotove.length} položky${jedenUcet ? ` (${ucty[0]})` : ''}:\\n` +\n    hotove.map((h) => `• ${h.p.popis} — ${h.p.suma} ${h.p.mena} · ${h.p.kategoria}${jedenUcet ? '' : ` (${h.p.ucet})`}${datumTxt(h.p.datum)}`).join('\\n');\n  const meny = [...new Set(hotove.map((h) => h.p.mena))];\n  if (meny.length === 1) text += `\\nSpolu: ${round2(hotove.reduce((s, h) => s + h.p.suma, 0))} ${meny[0]}`;\n}\nif (hotove.some((h) => h.p.datum > dnesIso)) text += '\\n🗓️ Platbu s budúcim dátumom som uložil ako ešte nezaplatenú.';\nif (data.preskocene?.length) text += `\\n⚠️ Nezapísal som: ${data.preskocene.join(', ')}`;\nif (isFallback) text += `\\n⚠️ Nenašiel som žiadny naplánovaný výdavok pre \"${data.kategoria}\" v tomto mesiaci, tak som vytvoril nový riadok namiesto označenia existujúceho.`;\nif (bezKurzu.size) text += `\\n⚠️ Kurz ${[...bezKurzu].join(', ')}/CZK sa nepodarilo zistiť automaticky - Suma a Suma v CZK ostávajú pri týchto riadkoch prázdne, doplň si ich prosím ručne.`;\n\nreturn [{ json: { chatId, text, rows } }];\n"
       },
       "id": "94ce9120-75a0-44cb-9f3d-2bc49331ce4a",
       "name": "Priprav novy vydavok riadok",
@@ -952,7 +952,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const trigger = $('Pouzivatel + kategorie').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json; // { popis, suma, ucet, poznamka, mesiac, ... }\nconst riadky = $input.all().map((i) => i.json).filter((r) => r && r.row_number);\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();\n}\nfunction mesiacZDatumu(d) {\n  if (typeof d === 'number') return new Date(Date.UTC(1899, 11, 30) + d * 86400000).getUTCMonth() + 1;\n  const s = String(d || '');\n  let m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/); if (m) return +m[1];\n  return null;\n}\nconst cislo = (v) => typeof v === 'number' ? v : Number(String(v || '').replace(/[^\\d,.-]/g, '').replace(',', '.'));\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst today = new Date();\nconst mesiac = parseInt(data.mesiac, 10) || today.getMonth() + 1;\nconst popisKey = normalize(data.popis);\nconst vseobecne = ['', 'prijem', 'vyplata', 'mzda', 'plat', 'hlavny prijem', 'vyplatu', 'vyplata z prace'];\nconst suma = typeof data.suma === 'number' ? data.suma : parseFloat(String(data.suma || '').replace(',', '.')) || null;\n// kurzy z Frankfurter API (base=CZK): 1 CZK = rates[X] X  ->  1 X = 1/rates[X] CZK\nconst kurzyApi = (() => { try { return $('Prijem - zistit kurzy').first().json.rates || {}; } catch (e) { return {}; } })();\nconst kurzDoCzk = (m) => m === 'CZK' ? 1 : (kurzyApi[m] ? Math.round(10000 / kurzyApi[m]) / 10000 : null);\nconst r2 = (n) => Math.round(n * 100) / 100;\nconst znak = (m) => m === 'CZK' ? 'Kč' : m === 'EUR' ? '€' : m;\nconst menaPrikazu = data.mena || 'CZK';\n\n// 1) skus najst naplanovany (este neprijaty) prijem v tomto mesiaci\nconst kandidati = riadky.filter((r) => !jeAno(r['Prijaté?']) && mesiacZDatumu(r['Dátum']) === mesiac);\nconst text = (r) => normalize(r['Popis / zdroj príjmu']) + ' ' + normalize(r['Poznámka']);\nlet zhoda = null;\nif (popisKey && !vseobecne.includes(popisKey)) {\n  zhoda = kandidati.find((r) => text(r).includes(popisKey) || popisKey.includes(normalize(r['Popis / zdroj príjmu'])));\n}\nif (!zhoda && suma && vseobecne.includes(popisKey)) zhoda = kandidati.find((r) => Math.abs(cislo(r['Suma']) - suma) < 1);\nif (!zhoda && vseobecne.includes(popisKey) && kandidati.length) zhoda = kandidati[0];\n\nif (zhoda) {\n  const upd = { row_number: zhoda.row_number, 'Prijaté?': true };\n  if (suma) upd['Suma'] = suma;\n  const povodna = zhoda['Suma'];\n  const maMenu = Object.prototype.hasOwnProperty.call(zhoda, 'Mena');\n  let menaR = String(zhoda['Mena'] || '').trim().toUpperCase() || 'CZK';\n  if (maMenu && suma && menaPrikazu !== 'CZK' && menaPrikazu !== menaR) { menaR = menaPrikazu; upd['Mena'] = menaR; }\n  if (Object.prototype.hasOwnProperty.call(zhoda, 'Suma v CZK')) {\n    const k = kurzDoCzk(menaR);\n    if (k) { upd['Kurz'] = k; upd['Suma v CZK'] = r2((suma || cislo(povodna)) * k); }\n  }\n  let t = `✅ Príjem označený ako prijatý: ${zhoda['Popis / zdroj príjmu']} — ${suma || povodna} ${znak(menaR)} (${zhoda['Účet'] || ''})`;\n  if (suma && Math.abs(cislo(povodna) - suma) >= 1) t += `\\n(suma upravená z ${povodna} na ${suma})`;\n  return [{ json: { chatId, text: t, mode: 'update', updateRows: [upd] } }];\n}\n\n// 2) inak zapis novy prijem\nif (!suma) {\n  return [{ json: { chatId, text: '❓ Nenašiel som žiadny plánovaný príjem na tento mesiac, ktorý ešte nie je prijatý. Napíš aj sumu, napr. „dostal som 1500 od Fledy“, a zapíšem ho ako nový.', mode: 'none' } }];\n}\nconst dd = String(today.getDate()).padStart(2, '0');\nconst mm = String(today.getMonth() + 1).padStart(2, '0');\nlet ucet = data.ucet;\nif (!ucet) ucet = (popisKey.includes('fled') && trigger.hotovostUcet) || trigger.predvolenyUcet || 'Osobný účet';\nconst popis = data.popis || 'Príjem';\nconst kurz = kurzDoCzk(menaPrikazu);\nconst row = {\n  'Dátum': `${today.getFullYear()}-${mm}-${dd}`,\n  'Popis / zdroj príjmu': popis,\n  'Suma': suma,\n  'Účet': ucet,\n  'Prijaté?': true,\n  'Poznámka': data.poznamka || '',\n  'Mena': menaPrikazu,\n  'Kurz': kurz ?? '',\n  'Suma v CZK': kurz ? r2(suma * kurz) : '',\n};\nlet t = `✅ Príjem zapísaný: ${popis} — ${suma} ${znak(menaPrikazu)} (${ucet})`;\nif (menaPrikazu !== 'CZK') t += kurz ? `\\n(≈ ${Math.round(suma * kurz)} Kč pri kurze ${kurz})` : `\\n⚠️ Kurz ${menaPrikazu}/CZK sa nepodarilo zistiť – stĺpec Suma v CZK doplň v hárku ručne.`;\nif (!data.ucet) t += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${ucet}\")`;\nreturn [{ json: { chatId, text: t, mode: 'append', prijemRows: [row] } }];\n"
+        "jsCode": "const trigger = $('Pouzivatel + kategorie').first().json;\nconst chatId = trigger.chatId;\nconst data = $('Parsovat JSON prikazu').first().json; // { popis, suma, ucet, poznamka, mesiac, ... }\nconst riadky = $input.all().map((i) => i.json).filter((r) => r && r.row_number);\n\nfunction normalize(s) {\n  return String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\n}\nfunction mesiacZDatumu(d) {\n  if (typeof d === 'number') return new Date(Date.UTC(1899, 11, 30) + d * 86400000).getUTCMonth() + 1;\n  const s = String(d || '');\n  let m = s.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return +m[2];\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/); if (m) return +m[1];\n  return null;\n}\nconst cislo = (v) => typeof v === 'number' ? v : Number(String(v || '').replace(/[^\\d,.-]/g, '').replace(',', '.'));\nconst jeAno = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst today = new Date();\nconst mesiac = parseInt(data.mesiac, 10) || today.getMonth() + 1;\nconst popisKey = normalize(data.popis);\nconst vseobecne = ['', 'prijem', 'vyplata', 'mzda', 'plat', 'hlavny prijem', 'vyplatu', 'vyplata z prace'];\nconst suma = typeof data.suma === 'number' ? data.suma : parseFloat(String(data.suma || '').replace(',', '.')) || null;\n// kurzy z Frankfurter API (base=CZK): 1 CZK = rates[X] X  ->  1 X = 1/rates[X] CZK\nconst kurzyApi = (() => { try { return $('Prijem - zistit kurzy').first().json.rates || {}; } catch (e) { return {}; } })();\nconst kurzDoCzk = (m) => m === 'CZK' ? 1 : (kurzyApi[m] ? Math.round(10000 / kurzyApi[m]) / 10000 : null);\nconst r2 = (n) => Math.round(n * 100) / 100;\nconst znak = (m) => m === 'CZK' ? 'Kč' : m === 'EUR' ? '€' : m;\nconst menaPrikazu = data.mena || 'CZK';\n\n// 1) skus najst naplanovany (este neprijaty) prijem v tomto mesiaci\nconst kandidati = riadky.filter((r) => !jeAno(r['Prijaté?']) && mesiacZDatumu(r['Dátum']) === mesiac);\nconst text = (r) => normalize(r['Popis / zdroj príjmu']) + ' ' + normalize(r['Poznámka']);\nlet zhoda = null;\nif (popisKey && !vseobecne.includes(popisKey)) {\n  zhoda = kandidati.find((r) => text(r).includes(popisKey) || popisKey.includes(normalize(r['Popis / zdroj príjmu'])));\n}\nif (!zhoda && suma && vseobecne.includes(popisKey)) zhoda = kandidati.find((r) => Math.abs(cislo(r['Suma']) - suma) < 1);\nif (!zhoda && vseobecne.includes(popisKey) && kandidati.length) zhoda = kandidati[0];\n\nif (zhoda) {\n  const upd = { row_number: zhoda.row_number, 'Prijaté?': true };\n  if (suma) upd['Suma'] = suma;\n  const povodna = zhoda['Suma'];\n  const maMenu = Object.prototype.hasOwnProperty.call(zhoda, 'Mena');\n  let menaR = String(zhoda['Mena'] || '').trim().toUpperCase() || 'CZK';\n  if (maMenu && suma && menaPrikazu !== 'CZK' && menaPrikazu !== menaR) { menaR = menaPrikazu; upd['Mena'] = menaR; }\n  if (Object.prototype.hasOwnProperty.call(zhoda, 'Suma v CZK')) {\n    const k = kurzDoCzk(menaR);\n    if (k) { upd['Kurz'] = k; upd['Suma v CZK'] = r2((suma || cislo(povodna)) * k); }\n  }\n  let t = `✅ Príjem označený ako prijatý: ${zhoda['Popis / zdroj príjmu']} — ${suma || povodna} ${znak(menaR)} (${zhoda['Účet'] || ''})`;\n  if (suma && Math.abs(cislo(povodna) - suma) >= 1) t += `\\n(suma upravená z ${povodna} na ${suma})`;\n  return [{ json: { chatId, text: t, mode: 'update', updateRows: [upd] } }];\n}\n\n// 2) inak zapis novy prijem\nif (!suma) {\n  return [{ json: { chatId, text: '❓ Nenašiel som žiadny plánovaný príjem na tento mesiac, ktorý ešte nie je prijatý. Napíš aj sumu, napr. „dostal som 1500 od Fledy“, a zapíšem ho ako nový.', mode: 'none' } }];\n}\nconst dnesIso = $now.toFormat('yyyy-MM-dd');\nconst datum = data.datum || dnesIso;\nlet ucet = data.ucet;\nif (!ucet) ucet = (popisKey.includes('fled') && trigger.hotovostUcet) || trigger.predvolenyUcet || 'Osobný účet';\nconst popis = data.popis || 'Príjem';\nconst kurz = kurzDoCzk(menaPrikazu);\nconst row = {\n  'Dátum': datum,\n  'Popis / zdroj príjmu': popis,\n  'Suma': suma,\n  'Účet': ucet,\n  'Prijaté?': datum <= dnesIso,\n  'Poznámka': data.poznamka || '',\n  'Mena': menaPrikazu,\n  'Kurz': kurz ?? '',\n  'Suma v CZK': kurz ? r2(suma * kurz) : '',\n};\nlet t = `✅ Príjem zapísaný: ${popis} — ${suma} ${znak(menaPrikazu)} (${ucet})${datum === dnesIso ? '' : ` · ${+datum.slice(8, 10)}. ${+datum.slice(5, 7)}.`}`;\nif (menaPrikazu !== 'CZK') t += kurz ? `\\n(≈ ${Math.round(suma * kurz)} Kč pri kurze ${kurz})` : `\\n⚠️ Kurz ${menaPrikazu}/CZK sa nepodarilo zistiť – stĺpec Suma v CZK doplň v hárku ručne.`;\nif (!data.ucet) t += `\\n(účet nebol jasný z príkazu, použil som predvolený \"${ucet}\")`;\nreturn [{ json: { chatId, text: t, mode: 'append', prijemRows: [row] } }];\n"
       },
       "id": "2ab75292-ec9b-4856-b753-6c16f3ef31a6",
       "name": "Priprav novy prijem riadok",
@@ -3703,6 +3703,232 @@
         20444,
         13534
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.intent }}",
+              "rightValue": "viac_zapisov",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "viac-je-viac-zapisov?",
+      "name": "Je viac zapisov?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        18478,
+        12900
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.frankfurter.dev/v1/latest",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "base",
+              "value": "CZK"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "viac-viac---kurzy",
+      "name": "Viac - kurzy",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        18792,
+        12500
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Výdavky"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "viac-viac---precitat-vydavky",
+      "name": "Viac - precitat Vydavky",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        19016,
+        12500
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Príjmy"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "viac-viac---precitat-prijmy",
+      "name": "Viac - precitat Prijmy",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        19240,
+        12500
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zapise jednu spravu s roznymi druhmi zapisov (polozka.typ: vydavok | presun | prijem | zaplatene)\n// Vystup: riadky pre jednotlive harky + spolocna odpoved. Prazdne polia sa v \"Viac - ...\" uzloch preskocia.\nconst trigger = $('Pouzivatel + kategorie').first().json;\nconst data = $('Parsovat JSON prikazu').first().json;\nconst uctyMeny = trigger.uctyMeny || {};\nconst hlavny = trigger.predvolenyUcet || 'Osobný účet';\nconst typKategorie = Object.fromEntries((trigger.kategorie || []).map((k) => [k.nazov, k.typ]));\nconst dnesIso = $now.toFormat('yyyy-MM-dd');\n\nconst riadkyZ = (uzol) => $(uzol).all().map((i) => i.json).filter((r) => r && r.row_number);\nconst vydavky = riadkyZ('Viac - precitat Vydavky');\nconst prijmy = riadkyZ('Viac - precitat Prijmy');\nconst kurzyApi = $('Viac - kurzy').first().json.rates || {}; // base=CZK\n\nconst r2 = (n) => Math.round(n * 100) / 100;\nconst kurzDoCzk = (m) => (m === 'CZK' ? 1 : (kurzyApi[m] ? Math.round(10000 / kurzyApi[m]) / 10000 : null));\nconst norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nconst ano = (v) => v === true || String(v).toUpperCase() === 'TRUE';\nconst cislo = (v) => (typeof v === 'number' ? v : Number(String(v || '').replace(/[^\\d,.-]/g, '').replace(',', '.')) || 0);\nconst rokMesiac = (d) => {\n  if (typeof d === 'number') return new Date(Math.round((d - 25569) * 86400000)).toISOString().slice(0, 7);\n  const s = String(d || '');\n  let m = s.match(/^(\\d{4})-(\\d{1,2})-/); if (m) return `${m[1]}-${m[2].padStart(2, '0')}`;\n  m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}`;\n  m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/); return m ? `${m[3]}-${m[1].padStart(2, '0')}` : null;\n};\nconst datumTxt = (d) => (d === dnesIso ? '' : ` · ${+d.slice(8, 10)}. ${+d.slice(5, 7)}.`);\n\nconst out = { rows: [], presunRows: [], prijemRows: [], vydavokUpdates: [], prijemUpdates: [] };\nconst hotove = [];\nconst preskocene = [...(data.preskocene || [])];\nconst bezKurzu = new Set();\nconst pouzite = new Set(); // jeden planovany riadok neoznacit dvakrat\nlet buduce = false;\n\nconst prepocet = (suma, mena) => {\n  const kurz = kurzDoCzk(mena);\n  if (kurz == null) bezKurzu.add(mena);\n  return { kurz: kurz ?? '', czk: kurz == null ? '' : r2(suma * kurz) };\n};\n\nfunction novyVydavok(p) {\n  const ucet = p.ucet || hlavny;\n  const mena = p.mena || uctyMeny[ucet] || 'CZK';\n  const { kurz, czk } = prepocet(p.suma, mena);\n  const popis = p.popis || (p.dlh ? `Splátka dlhu - ${p.dlh}` : p.poznamka || p.kategoria);\n  out.rows.push({\n    'Dátum': p.datum, 'Mesiac': p.datum.slice(5, 7), 'Kategória': p.kategoria, 'Popis / položky': popis,\n    'Suma platby': p.suma, 'Mena platby': mena, 'Kurz': kurz, 'Suma': czk, 'Suma v CZK': czk, 'Účet': ucet,\n    'Zdroj': 'Príkaz', 'Zaplatené?': p.datum <= dnesIso, 'Poznámka': p.poznamka || '',\n    'Dlh (ak splátka)': p.dlh || '', 'Typ': typKategorie[p.kategoria] || 'Variabilné',\n  });\n  if (p.datum > dnesIso) buduce = true;\n  hotove.push(`💸 ${popis} — ${p.suma} ${mena} · ${p.kategoria} (${ucet})${datumTxt(p.datum)}`);\n}\n\nfunction presun(p) {\n  const { kurz, czk } = prepocet(p.suma, p.mena);\n  out.presunRows.push({\n    'Dátum': p.datum, 'Z účtu': p.z_uctu, 'Do účtu': p.do_uctu, 'Suma': p.suma, 'Mena sumy': p.mena, 'Kurz': kurz,\n    'Suma (cez vzorec)': czk, 'Suma Kč': czk, 'Vykonané?': p.datum <= dnesIso,\n    'Poznámka': p.poznamka || 'Zapísané cez textový príkaz botovi',\n  });\n  if (p.datum > dnesIso) buduce = true;\n  hotove.push(`🔁 prevod ${p.z_uctu} → ${p.do_uctu} — ${p.suma} ${p.mena}${datumTxt(p.datum)}`);\n}\n\nfunction zaplatene(p) {\n  const kluc = norm(p.poznamka || p.popis);\n  const dlh = norm(p.dlh);\n  const r = vydavky.find((v) => {\n    if (pouzite.has(`v${v.row_number}`) || ano(v['Zaplatené?']) || v['Kategória'] !== p.kategoria) return false;\n    if (rokMesiac(v['Dátum']) !== p.datum.slice(0, 7)) return false;\n    const vDlh = norm(v['Dlh (ak splátka)']);\n    if (dlh && !(vDlh && (vDlh.includes(dlh) || dlh.includes(vDlh)))) return false;\n    return !kluc || `${norm(v['Popis / položky'])} ${norm(v['Poznámka'])}`.includes(kluc);\n  });\n  if (r) {\n    pouzite.add(`v${r.row_number}`);\n    const upd = { row_number: r.row_number, 'Zaplatené?': true };\n    const mena = String(r['Mena platby'] || '').trim().toUpperCase() || 'CZK';\n    let suma = cislo(r['Suma platby']);\n    // zaplatena ina suma, nez bola naplanovana\n    if (p.suma && Math.abs(p.suma - suma) >= 0.01 && (!p.mena || p.mena === mena)) {\n      suma = p.suma;\n      const { kurz, czk } = prepocet(suma, mena);\n      Object.assign(upd, { 'Suma platby': suma, 'Kurz': kurz, 'Suma': czk, 'Suma v CZK': czk });\n    }\n    out.vydavokUpdates.push(upd);\n    hotove.push(`☑️ ${r['Popis / položky'] || p.kategoria} — ${suma} ${mena}, označené ako zaplatené`);\n  } else if (p.suma) {\n    novyVydavok(p);\n  } else {\n    preskocene.push(`${p.popis || p.poznamka || p.kategoria} (nenašiel som plánovanú platbu, napíš aj sumu)`);\n  }\n}\n\nfunction prijem(p) {\n  const kluc = norm(p.popis);\n  const vseobecny = ['', 'prijem', 'vyplata', 'mzda', 'plat', 'hlavny prijem', 'vyplatu'].includes(kluc);\n  const kandidati = prijmy.filter((r) => !pouzite.has(`p${r.row_number}`) && !ano(r['Prijaté?']) && rokMesiac(r['Dátum']) === p.datum.slice(0, 7));\n  const r = vseobecny\n    ? (p.suma && kandidati.find((x) => Math.abs(cislo(x['Suma']) - p.suma) < 1)) || kandidati[0]\n    : kandidati.find((x) => {\n      const zdroj = norm(x['Popis / zdroj príjmu']);\n      return zdroj && (`${zdroj} ${norm(x['Poznámka'])}`.includes(kluc) || kluc.includes(zdroj));\n    });\n  if (r) {\n    pouzite.add(`p${r.row_number}`);\n    const upd = { row_number: r.row_number, 'Prijaté?': true };\n    const mena = p.mena || String(r['Mena'] || '').trim().toUpperCase() || 'CZK';\n    const suma = p.suma || cislo(r['Suma']);\n    if (p.suma) upd['Suma'] = suma;\n    if ('Suma v CZK' in r) {\n      const { kurz, czk } = prepocet(suma, mena);\n      Object.assign(upd, { 'Mena': mena, 'Kurz': kurz, 'Suma v CZK': czk });\n    }\n    out.prijemUpdates.push(upd);\n    hotove.push(`💰 ${r['Popis / zdroj príjmu']} — ${suma} ${mena}, označené ako prijaté`);\n    return;\n  }\n  if (!p.suma) { preskocene.push(`príjem ${p.popis || ''}`.trim() + ' (chýba suma)'); return; }\n  const ucet = p.ucet || (kluc.includes('fled') && trigger.hotovostUcet) || hlavny;\n  const mena = p.mena || uctyMeny[ucet] || 'CZK';\n  const { kurz, czk } = prepocet(p.suma, mena);\n  out.prijemRows.push({\n    'Dátum': p.datum, 'Popis / zdroj príjmu': p.popis || 'Príjem', 'Suma': p.suma, 'Účet': ucet,\n    'Prijaté?': p.datum <= dnesIso, 'Poznámka': p.poznamka || '', 'Mena': mena, 'Kurz': kurz, 'Suma v CZK': czk,\n  });\n  if (p.datum > dnesIso) buduce = true;\n  hotove.push(`💰 ${p.popis || 'Príjem'} — ${p.suma} ${mena} (${ucet})${datumTxt(p.datum)}`);\n}\n\nconst zapis = { vydavok: novyVydavok, presun, prijem, zaplatene };\nfor (const p of data.polozky) zapis[p.typ](p);\n\nlet text = hotove.length ? `✅ Zapísané:\\n${hotove.join('\\n')}` : '🤔 Nič som nezapísal.';\nif (buduce) text += '\\n🗓️ Čo má budúci dátum, je uložené ako ešte nevykonané.';\nif (preskocene.length) text += `\\n⚠️ Nezapísal som: ${preskocene.join(', ')}`;\nif (bezKurzu.size) text += `\\n⚠️ Kurz ${[...bezKurzu].join(', ')}/CZK sa nepodarilo zistiť, sumu v CZK doplň prosím ručne.`;\n\nreturn [{ json: { chatId: trigger.chatId, text, ...out } }];\n"
+      },
+      "id": "viac-viac---pripravit-zapisy",
+      "name": "Viac - pripravit zapisy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19464,
+        12500
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "rows",
+        "options": {}
+      },
+      "id": "viac-viac---vydavky",
+      "name": "Viac - vydavky",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        19768,
+        12100
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "presunRows",
+        "options": {}
+      },
+      "id": "viac-viac---presuny",
+      "name": "Viac - presuny",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        19768,
+        12260
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "prijemRows",
+        "options": {}
+      },
+      "id": "viac-viac---prijmy",
+      "name": "Viac - prijmy",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        19768,
+        12420
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "vydavokUpdates",
+        "options": {}
+      },
+      "id": "viac-viac---zaplatene",
+      "name": "Viac - zaplatene",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        19768,
+        12580
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "prijemUpdates",
+        "options": {}
+      },
+      "id": "viac-viac---prijate",
+      "name": "Viac - prijate",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        19768,
+        12740
+      ]
     }
   ],
   "pinData": {},
@@ -3905,7 +4131,7 @@
       "main": [
         [
           {
-            "node": "Je presun?",
+            "node": "Je viac zapisov?",
             "type": "main",
             "index": 0
           }
@@ -5219,6 +5445,148 @@
         [
           {
             "node": "Ucet - prepisat Presuny",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je viac zapisov?": {
+      "main": [
+        [
+          {
+            "node": "Viac - kurzy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Je presun?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - kurzy": {
+      "main": [
+        [
+          {
+            "node": "Viac - precitat Vydavky",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - precitat Vydavky": {
+      "main": [
+        [
+          {
+            "node": "Viac - precitat Prijmy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - precitat Prijmy": {
+      "main": [
+        [
+          {
+            "node": "Viac - pripravit zapisy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - pripravit zapisy": {
+      "main": [
+        [
+          {
+            "node": "Viac - vydavky",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Viac - presuny",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Viac - prijmy",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Viac - zaplatene",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Viac - prijate",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Odpoved - kam?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - vydavky": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Zapis do Vydavky",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - presuny": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Zapis do Presuny",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - prijmy": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Zapis do Prijmy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - zaplatene": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Oznacit ako zaplatene",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Viac - prijate": {
+      "main": [
+        [
+          {
+            "node": "Sheet - Oznacit prijem ako prijaty",
             "type": "main",
             "index": 0
           }

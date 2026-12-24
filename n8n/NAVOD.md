@@ -138,6 +138,9 @@ appka: obrazovka Asistent ──────────────────
 ### Ako sa používa
 * **Appka** – ikona bubliny v hornej lište (na PC aj položka *Asistent* v menu). Rozhovor si pamätá posledných 10 správ, *Nový rozhovor* začne odznova.
 * **Telegram** – stačí napísať otázku („koľko som minul na jedlo?“, „zmestím sa do rozpočtu?“). Rozhovor sa začína každý deň nanovo.
+* **Jedna správa môže miešať rôzne zápisy**: „zaplatil som nájom, včera káva 80 z cashu a previedol som 500 zo sporiaceho“. Každý zápis ide do svojho hárku (vetva *Viac - …*).
+  Prevod medzi vlastnými účtami a výber z bankomatu nie sú výdavok. Ak chýba jedna strana prevodu, použije sa hlavný účet. Položky bez sumy asistent nezapíše a napíše ktoré.
+* **Dátumy**: „včera“, „v piatok“, „12.12.“. Platba s budúcim dátumom sa uloží ako nezaplatená.
 * Model zmeníš v sub-workflowe v uzle **Gemini**, správanie (tón, dĺžku odpovedí) v uzle **Pripravit kontext** (premenná `systemPrompt`).
 
 ## Správa účtov v appke
