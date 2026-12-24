@@ -7,6 +7,7 @@ import { IconKos, IconPero } from './icons';
 import UpravitTlacidlo from './Uprava';
 import ZmazatTlacidlo from './Zmazat';
 import Znak from './Znak';
+import Pas, { Bilancia } from './Pas';
 import { farbyKategorii } from './Kategorie';
 
 const KLUC_SKRYTE = 'cashflow-navrhy-skryte';
@@ -55,20 +56,20 @@ export default function Kalendar({ data, onZapisane }) {
 
   return (
     <>
-      <section className="kp-pas" aria-label={`Súhrn: ${MESIACE[mes - 1]} ${rok}`}>
-        <div className="kp-pas-hore">
+      <Pas popis={`Súhrn: ${MESIACE[mes - 1]} ${rok}`}>
+        <div className="pas-hore">
           <h2>{MESIACE[mes - 1]} <span>{rok}</span></h2>
-          <div className="kp-sipky">
+          <div className="pas-sipky">
             <button aria-label="Predošlý mesiac" disabled={mesiac <= 1 - dMes} onClick={() => zmenMesiac(-1)}>‹</button>
-            {mesiac !== 0 && <button className="kp-dnes-tl" onClick={() => zmenMesiac(-mesiac)}>Dnes</button>}
+            {mesiac !== 0 && <button className="pas-dnes" onClick={() => zmenMesiac(-mesiac)}>Dnes</button>}
             <button aria-label="Ďalší mesiac" disabled={mesiac >= 12} onClick={() => zmenMesiac(1)}>›</button>
           </div>
-          <button className="kp-pridat" onClick={() => nova({ prvy: den.datum >= data.dnes ? den.datum : '' })} disabled={!data.planovane}>Naplánovať platbu</button>
+          <button className="pas-tlacidlo" onClick={() => nova({ prvy: den.datum >= data.dnes ? den.datum : '' })} disabled={!data.planovane}>Naplánovať platbu</button>
         </div>
         <Bilancia nazov="Príde" hotove={k.prislo} caka={k.pride} max={max} druh="prijem" slovo="prišlo" />
         <Bilancia nazov="Odíde" hotove={k.odislo} caka={k.odide} max={max} druh="vydavok" slovo="zaplatené" />
         {max > 0 && <p>{rozdiel >= 0 ? 'Po týchto platbách z príjmov zostane' : 'Platby sú oproti príjmom vyššie o'} <b>{kc(Math.abs(rozdiel))}</b></p>}
-      </section>
+      </Pas>
       {!data.planovane && <p className="popis">Dáta sú zo staršej verzie. Obnov appku, aby sa dali plánovať platby.</p>}
       {sprava && <p className={`kp-sprava ${sprava.chyba ? 'chyba' : ''}`} role="status">{sprava.text}</p>}
 
@@ -110,7 +111,7 @@ export default function Kalendar({ data, onZapisane }) {
             {najblizsie.length === 0 && <p className="prazdne">Zatiaľ nemáš nič naplánované.</p>}
             <div>
               {najblizsie.map((p) => (
-                <div key={`${p.typ}${p.riadok}`} className="kp-riadok">
+                <div key={`${p.typ}${p.riadok}`} className="polozka">
                   <Znak p={p} farby={farby} />
                   <span><b>{p.popis}</b><small>{datumKratko(p.datum)}, {kedy(p.datum)}</small></span>
                   <b className={p.typ === 'prijem' ? 'kp-plus' : ''}>{p.typ === 'prijem' ? '+' : '−'} {kc(p.suma)}</b>
@@ -126,7 +127,7 @@ export default function Kalendar({ data, onZapisane }) {
           <p className="popis">Tieto platby prebehli nedávno a v kalendári ešte nie sú. Pridaj tie, ktoré sa opakujú.</p>
           <div className="kp-tipy">
             {tipy.map((t) => (
-              <div key={t.id} className="kp-riadok">
+              <div key={t.id} className="polozka">
                 <Znak p={t} farby={farby} />
                 <span><b>{t.popis}</b><small>{kc(t.suma)}{povodnaSuma(t)}, <span className="kp-datum">naposledy {datumKratko(t.datum)}</span></small></span>
                 <button className="maly" onClick={() => nova({ typ: t.typ, popis: t.popis, suma: String(jeCudziaMena(t) ? t.sumaPovodna : t.suma), mena: t.mena || 'CZK', kategoria: t.kategoria || '', ucet: t.ucet || '', prvy: t.dalsi })}>Pridať</button>
@@ -146,19 +147,6 @@ export default function Kalendar({ data, onZapisane }) {
 
       {formular && <NovaPlatba zaciatok={formular} data={data} onZavri={() => setFormular(null)} po={po} />}
     </>
-  );
-}
-
-// pruh: plna cast uz prebehla, bledsia este caka; oba pruhy maju rovnaku mierku
-function Bilancia({ nazov, hotove, caka, max, druh, slovo }) {
-  const sirka = (n) => `${max > 0 ? (n / max) * 100 : 0}%`;
-  return (
-    <div className={`kp-bilancia ${druh}`}>
-      <span>{nazov}</span>
-      <div aria-hidden="true"><i style={{ width: sirka(hotove) }} /><i className="caka" style={{ width: sirka(caka) }} /></div>
-      <b>{kc(hotove + caka)}</b>
-      <small>{hotove > 0 ? `${slovo} ${kc(hotove)}` : ''}</small>
-    </div>
   );
 }
 

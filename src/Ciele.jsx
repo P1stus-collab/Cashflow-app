@@ -3,6 +3,7 @@ import { kc, MESIACE_SKR } from './format';
 import { Karta } from './Prehlad';
 import { upravCiel } from './api';
 import { IconPero } from './icons';
+import Pas from './Pas';
 import Pohar, { TVARY, IKONY, FARBY, HLADINY, vzhladCiela, svetlejsia } from './Pohar';
 
 const cislo = (v) => (String(v ?? '').trim() === '' ? '' : Number(String(v).replace(/\s/g, '').replace(',', '.')));
@@ -49,15 +50,21 @@ export default function Ciele({ data, onZapisane }) {
 
   return (
     <div className="obsah">
-      <div className="ciele-hlavicka">
-        <div className="suhrn-tmavy">
-          <span>Našetrené na všetky ciele</span>
-          <b>{kc(spoluN)} <small>/ {kc(spoluC)}</small></b>
-          <div className="progres tmavy"><div style={{ width: `${Math.min(100, spoluC ? (spoluN / spoluC) * 100 : 0)}%` }} /></div>
-          {sporiaci && <small>Na účte {sporiaci.nazov}: {kc(sporiaci.suma, sporiaci.mena)}</small>}
+      <Pas popis="Našetrené na ciele">
+        <div className="pas-hore">
+          <div className="pas-cislo">
+            <span>Našetrené na všetky ciele</span>
+            <b>{kc(spoluN)} <em>/ {kc(spoluC)}</em></b>
+          </div>
+          <button className="pas-tlacidlo" onClick={() => setUpravuje({ novy: true })}>Nový cieľ</button>
         </div>
-        <button className="primarne" onClick={() => setUpravuje({ novy: true })}>+ Nový cieľ</button>
-      </div>
+        {spoluN > 0 && (
+          <div className="ciele-pruh" aria-hidden="true">
+            {ciele.map((c, i) => c.nasetrene > 0 && <i key={c.nazov} style={{ width: `${(c.nasetrene / Math.max(spoluC, spoluN)) * 100}%`, background: vzhladCiela(c, i).farba }} />)}
+          </div>
+        )}
+        {sporiaci && <p>Na účte {sporiaci.nazov} je <b>{kc(sporiaci.suma, sporiaci.mena)}</b></p>}
+      </Pas>
       {sprava && <p className="odpoved-mala bez-odsadenia" role="status">{sprava}</p>}
 
       {ciele.length === 0 ? (

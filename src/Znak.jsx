@@ -10,14 +10,21 @@ const SLUZBY = [
 const IKONY = {
   dom: <path d="M4 11.5L12 5l8 6.5M6.5 10v9h11v-9" />,
   splatka: <path d="M4 9.5L12 5l8 4.5M5 19h14M7 10v6M12 10v6M17 10v6" />,
+  jedlo: <path d="M7 4v16M4.5 4v4.5a2.5 2.5 0 0 0 5 0V4M17 20v-7M17 13c-3 0-3-9 0-9z" />,
+  auto: <path d="M4 16v-3.5l2-5.5h12l2 5.5V16zM4.5 12h15M7 16v2.5M17 16v2.5" />,
+  palivo: <path d="M5 20V5h8v15M3.5 20h11M5 11h8M13 9h2.5v6.5a1.7 1.7 0 0 0 3.5 0V9l-2.5-3" />,
+  zabava: <path d="M4 7h16v3.5a1.7 1.7 0 0 0 0 3.4V17H4v-3.1a1.7 1.7 0 0 0 0-3.4zM14 7v10" />,
   prijem: <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" />,
 };
 const tmavy = (hex) => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 150; };
 
+// slova hladame v kategorii, nie v popise ("kino bar" je zabava podla kategorie)
+const PODLA_KATEGORIE = [[/jedl|potravin|restaur/, 'jedlo'], [/tank|benzin|nafta|paliv/, 'palivo'], [/doprav|auto/, 'auto'], [/zabav|kultur/, 'zabava']];
+
 export default function Znak({ p, farby, velkost = 36, podiel }) {
   const text = norm(p.popis), kat = norm(p.kategoria);
   const sluzba = SLUZBY.find(([v]) => v.test(text));
-  const ikona = p.typ === 'prijem' ? 'prijem' : sluzba ? null : /byvan|najom/.test(`${kat} ${text}`) ? 'dom' : /splatk|uver|pozick/.test(`${kat} ${text}`) ? 'splatka' : null;
+  const ikona = p.typ === 'prijem' ? 'prijem' : sluzba ? null : /byvan|najom/.test(`${kat} ${text}`) ? 'dom' : /splatk|uver|pozick/.test(`${kat} ${text}`) ? 'splatka' : PODLA_KATEGORIE.find(([v]) => v.test(kat))?.[1] ?? null;
   const farba = p.typ === 'prijem' ? '#1D4ED8' : sluzba ? sluzba[1] : farby(p.kategoria);
   const popredie = p.typ === 'prijem' ? '#fff' : sluzba ? sluzba[2] : /^#[0-9a-f]{6}$/i.test(farba) && !tmavy(farba) ? '#14161A' : '#fff';
   const stav = p.hotovo ? ' hotovo' : p.meska ? ' meska' : '';
