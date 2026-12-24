@@ -1,0 +1,363 @@
+{
+  "name": "Cashflow - Denný stav majetku",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "40 23 * * *"
+            }
+          ]
+        }
+      },
+      "id": "fcede6b5-57f4-4ab6-a84f-9e6b7a779f2f",
+      "name": "Kazdy den o 23:40",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1in3_mroMz9hR-O6Gl8TFRk4cWWQgCEK6L7-EXNxjG48"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Používatelia"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "c607ce9b-c13a-4e7d-ab31-76c4bc4d4b5a",
+      "name": "Pouzivatelia",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// aktívni používatelia s vlastným hárkom\nconst videne = new Set();\nreturn $input.all().map((i) => i.json).filter((r) => {\n  const id = String(r.sheet_id || '').trim();\n  if (!id || videne.has(id) || r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE') return false;\n  videne.add(id);\n  return true;\n}).map((r) => ({ json: { sheet_id: String(r.sheet_id).trim() } }));"
+      },
+      "id": "460fbbea-5e98-4c39-9df3-6619d2e63166",
+      "name": "Aktivni s harkom",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "b5f60c76-b277-4532-b376-0b8bb2e1ef06",
+      "name": "Po jednom",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Účty"
+        },
+        "options": {
+          "outputFormatting": {
+            "values": {
+              "general": "UNFORMATTED_VALUE",
+              "date": "FORMATTED_STRING"
+            }
+          }
+        }
+      },
+      "id": "58496525-1ba2-40d9-b5d1-38ab2342f9e1",
+      "name": "Ucty",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pI757qa8NAyt65Yy",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Spočíta majetok zo záložky Účty. Ak niektorý účet nemá prepočet na Kč (napr. sa nenačítal kurz), deň sa radšej vynechá.\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  const n = parseFloat(String(v ?? '').replace(/[\\s\\u00a0]/g, '').replace(/Kč|€/g, '').replace(',', '.'));\n  return Number.isFinite(n) ? n : null;\n};\nconst sheet_id = $('Po jednom').first().json.sheet_id;\nconst ucty = $input.all().map((i) => i.json).filter((r) => r && !r.error && String(r['Účet'] || '').trim() && String(r['Mena'] || '').trim() && !/^spolu/i.test(String(r['Účet']).trim()));\nconst stavy = {};\nlet uplne = ucty.length > 0;\nfor (const r of ucty) {\n  const mena = String(r['Mena']).trim().toUpperCase();\n  const czk = num(r['Aktuálny stav v CZK']) ?? (mena === 'CZK' ? num(r['Aktuálny stav']) : null);\n  if (czk == null) { uplne = false; break; }\n  stavy[String(r['Účet']).trim()] = Math.round(czk * 100) / 100;\n}\nif (!uplne) return [];\nreturn [{ json: { sheet_id, datum: $now.setZone('Europe/Prague').toFormat('yyyy-MM-dd'), majetok_czk: Math.round(Object.values(stavy).reduce((s, x) => s + x, 0) * 100) / 100, ucty: JSON.stringify(stavy) } }];"
+      },
+      "id": "d53bfa6d-3677-49f4-9fa6-8f659dec5982",
+      "name": "Spocitat majetok",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.sheet_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6ce0ce64-5b29-497f-8be7-3a2d23e8ebae",
+      "name": "Je co ulozit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cashflow_majetok_historia"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sheet_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.sheet_id }}"
+            },
+            {
+              "keyName": "datum",
+              "condition": "eq",
+              "keyValue": "={{ $json.datum }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sheet_id": "={{ $json.sheet_id }}",
+            "datum": "={{ $json.datum }}",
+            "majetok_czk": "={{ $json.majetok_czk }}",
+            "ucty": "={{ $json.ucty }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "sheet_id",
+              "displayName": "sheet_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "datum",
+              "displayName": "datum",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "majetok_czk",
+              "displayName": "majetok_czk",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ucty",
+              "displayName": "ucty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a9979b21-862d-4c9f-a012-f4ec25248e83",
+      "name": "Ulozit stav dna",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Kazdy den o 23:40": {
+      "main": [
+        [
+          {
+            "node": "Pouzivatelia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pouzivatelia": {
+      "main": [
+        [
+          {
+            "node": "Aktivni s harkom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aktivni s harkom": {
+      "main": [
+        [
+          {
+            "node": "Po jednom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Po jednom": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Ucty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ucty": {
+      "main": [
+        [
+          {
+            "node": "Spocitat majetok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spocitat majetok": {
+      "main": [
+        [
+          {
+            "node": "Je co ulozit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je co ulozit?": {
+      "main": [
+        [
+          {
+            "node": "Ulozit stav dna",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Po jednom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ulozit stav dna": {
+      "main": [
+        [
+          {
+            "node": "Po jednom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Prague"
+  }
+}

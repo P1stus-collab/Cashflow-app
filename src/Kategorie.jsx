@@ -26,6 +26,13 @@ export function farbaKategorie(nazov, poradie, vlastne) {
   return PALETA[i % (PALETA.length - 1)];
 }
 
+// farby kategorii rovnake ako v kolacovom grafe (aj vlastne, ulozene v zariadeni)
+export function farbyKategorii(data) {
+  const vlastne = citaj(KLUC_FARBY, {});
+  const poradie = [...new Set([...(data.zoznamKategorii || []), ...Object.keys(data.rozpocty || {}), ...(data.vydavkyRok || []).map((p) => p.kategoria)])];
+  return (nazov) => farbaKategorie(nazov, poradie, vlastne);
+}
+
 const pocetPlatieb = (n) => `${n} ${n === 1 ? 'platba' : n < 5 && n > 0 ? 'platby' : 'platieb'}`;
 const percento = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 

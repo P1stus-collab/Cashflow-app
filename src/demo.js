@@ -41,7 +41,12 @@ export function demoPrehlad() {
     kategorieInfo: [['Jedlo', 'Variabilné'], ['Tankovanie', 'Variabilné'], ['Bývanie', 'Fixné'], ['Doprava', 'Variabilné'], ['Splátky', 'Fixné'], ['Predplatné', 'Fixné'], ['Zábava', 'Variabilné'], ['Ostatné', 'Variabilné']].map(([nazov, typ]) => ({ nazov, typ })),
     vydavkyRok: demoVydavky(),
     ciele: demoCiele,
-    prijmyRok: [{ mesiac: mes, datum: d(1), popis: 'Fleda', suma: 1000, ucet: 'Cash', prijate: true, riadok: 9 }, { mesiac: mes, datum: d(15), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', prijate: false, riadok: 8 }],
+    presunyRok: Array.from({ length: mes }, (_, i) => [
+      { mesiac: i + 1, datum: d(2, i + 1), z: 'Osobný účet', na: 'Investície (CZK)', suma: 5000, vykonane: true },
+      { mesiac: i + 1, datum: d(2, i + 1), z: 'Osobný účet', na: 'Sporiaci účet', suma: 3000, vykonane: true },
+    ]).flat(),
+    majetokHistoria: [5, 4, 3, 2, 1].filter((i) => mes - i >= 1).map((i) => ({ datum: d(28, mes - i), majetok: 236700 - i * 14000 + (i % 2) * 5000 })),
+    prijmyRok: demoPrijmy(),
     posledne: [
       { datum: d(Math.max(1, dnes.getDate())), popis: 'BILLA', kategoria: 'Jedlo', zdroj: 'Bloček', suma: 374.1, poloziek: 8 },
       { datum: d(Math.max(1, dnes.getDate() - 1)), popis: 'ORLEN', kategoria: 'Tankovanie', zdroj: 'Tankovanie', suma: 898.9, poloziek: 1 },
@@ -78,6 +83,18 @@ export function demoZaznam(body) {
   if (body.akcia === 'chat') return { ok: true, text: `V ukážke neviem čítať skutočné dáta, ale v appke ti odpoviem z tvojej tabuľky. Napríklad: tento mesiac si zatiaľ minul **4 260 Kč**, z toho najviac na **Jedlo (1 860 Kč)**. Do rozpočtu sa zatiaľ zmestíš.` };
   if (body.image) return { ok: true, text: `✅ Zapísané: BILLA — 374.1 CZK (${body.ucet || 'Osobný účet'})\n(ukážka – nič sa naozaj neuložilo)` };
   return { ok: true, text: `✅ Rozumiem: „${body.text}“\n(ukážka – v skutočnej appke to spracuje n8n a zapíše do hárku)` };
+}
+
+function demoPrijmy() {
+  const r = [
+    { mesiac: mes, datum: d(1), popis: 'Fleda', suma: 1000, ucet: 'Cash', prijate: true, riadok: 9 },
+    { mesiac: mes, datum: d(15), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', prijate: false, riadok: 8 },
+  ];
+  for (let m = mes - 1; m >= 1; m--) {
+    r.push({ mesiac: m, datum: d(15, m), popis: 'Hlavný príjem – práca', suma: 48000, ucet: 'Osobný účet', prijate: true, riadok: 20 + m * 2 });
+    r.push({ mesiac: m, datum: d(6, m), popis: 'Fleda', suma: 2500 + m * 100, ucet: 'Cash', prijate: true, riadok: 21 + m * 2 });
+  }
+  return r;
 }
 
 function demoVydavky() {

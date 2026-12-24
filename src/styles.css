@@ -414,3 +414,60 @@ dialog.sprava-kat form.ucet-riadok { display: grid; flex-direction: initial; pad
   .ucet-riadok { grid-template-columns: 78px minmax(0, 1fr) 72px; }
   .ucet-riadok .ucet-nazov { grid-column: 1 / -1; }
 }
+
+/* --- Grafy --- */
+.grafy-hlavicka { flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.grafy-mesiac { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.grafy-mesiac strong { min-width: 150px; text-align: center; font-size: 15px; }
+.grafy-mesiac .ikona { font-size: 22px; line-height: 1; }
+.graf-karta .karta-hlavicka { flex-wrap: wrap; gap: 4px 16px; }
+.graf-suhrn { font-size: 14px; color: var(--text2); }
+.graf-suhrn b { color: var(--text); }
+.graf-podnadpis { margin: 4px 0 0; font-size: 14px; }
+.rad.rovnake { align-items: stretch; }
+.rad.rovnake > .karta { flex: 1 1 420px; }
+.prud { fill-opacity: .2; transition: fill-opacity .15s; }
+.prud:hover { fill-opacity: .38; }
+.tok-nazov, .tok-suma { font-family: Inter, sans-serif; font-size: 14px; fill: var(--text); pointer-events: none; }
+.tok-nazov { font-weight: 600; }
+.tok-pct { fill: var(--text3); }
+.kal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.kal-den-nazov { text-align: center; font-size: 12px; color: var(--text3); }
+.kal-den { position: relative; border: 0; border-radius: 8px; height: 56px; min-width: 0; padding: 7px 8px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; color: var(--text); }
+.kal-den b { font-size: 13px; line-height: 1; }
+.kal-den span { font-size: 12px; line-height: 1; white-space: nowrap; }
+.kal-den em { font-style: normal; }
+.kal-den i { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--prijem); border: 1.5px solid #fff; }
+.kal-den.s0 { background: var(--pozadie); }
+.s1 { background: #FDE8DB; } .s2 { background: #F9C4A3; } .s3 { background: #E98A55; } .s4 { background: #B93A0B; }
+.kal-den.s4 { color: #fff; }
+.kal-den.caka { outline: 1.5px dashed #9A5B3B; outline-offset: -1.5px; }
+.kal-den.caka.s0 { background: #fff; }
+.kal-den.dnes b { text-decoration: underline; text-underline-offset: 3px; }
+.kal-den[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tmava); }
+.kal-den:focus-visible { outline: 2px solid var(--modra); outline-offset: 4px; }
+.kal-legenda { gap: 6px 12px; font-size: 12px; }
+.kal-legenda i.caka { border: 1.5px dashed #9A5B3B; }
+.kal-legenda i.prijem { width: 9px; height: 9px; border-radius: 50%; background: var(--prijem); }
+.kal-detail { background: var(--pozadie); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 100px; font-size: 14px; }
+.kal-detail strong { font-size: 13px; color: var(--text2); }
+.kal-pohyb { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.kal-pohyb i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.kal-pohyb > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kal-pohyb small { font-size: 13px; color: var(--text3); }
+.kal-pohyb > b { white-space: nowrap; }
+.skladba { display: flex; gap: 2px; height: 14px; }
+.skladba > div { border-radius: 4px; flex-basis: 0; min-width: 4px; }
+.skladba-riadok { padding: 6px 0; }
+.skladba-riadok > b { min-width: 90px; text-align: right; }
+@media (max-width: 860px) {
+  .grafy-hlavicka { flex-direction: column; align-items: stretch; margin-bottom: 16px; }
+  .grafy-hlavicka .segment { display: flex; }
+  .grafy-hlavicka .segment button { padding: 8px 4px; min-height: 44px; }
+  .rad.rovnake > .karta { flex-basis: 100%; }
+  .kal { gap: 5px; }
+  .kal-den { height: 48px; padding: 6px 5px; }
+  .kal-den span { font-size: 10px; }
+  .tok-nazov, .tok-suma { font-size: 13px; }
+}
+@media (max-width: 359px) { .kal-den em { font-size: 0; } .kal-den em::after { content: 'k'; font-size: 10px; } .kal-den i { top: 4px; right: 3px; width: 7px; height: 7px; } }
