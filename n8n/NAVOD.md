@@ -159,6 +159,7 @@ Prehľad → karta **Účty** → **Upraviť**: pridáš účet (názov, mena, p
 Nastavenie (raz):
 1. n8n → **Data tables** → vytvor `cashflow_majetok_historia` so stĺpcami `sheet_id` (string), `datum` (string), `majetok_czk` (number), `ucty` (string).
 2. Naimportuj `n8n/Cashflow - Denny stav majetku.json` a publikuj ho. Každý deň o 23:40 uloží stav účtov každého používateľa.
-3. Aktualizuj hlavný workflow `n8n/Cashflow - Appka + Telegram.json`.
+3. V hlavnom workflowe pridaj za *Prehlad - spocitat* uzly *Prehlad - Presuny* → *Prehlad - Historia majetku* → *Prehlad - doplnit grafy* (nájdeš ich v `n8n/Cashflow - Appka + Telegram.json`) a posledný napoj na *Odpoved - kam?*.
+   Celý súbor cez bežiaci workflow neimportuj, v n8n sú aj novšie úpravy.
 
 Bez týchto krokov grafy fungujú tiež, len bez vetiev investícií a sporenia a s odhadom namiesto uloženej histórie.

@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "fcede6b5-57f4-4ab6-a84f-9e6b7a779f2f",
+      "id": "78de0ddb-cc03-431c-b63d-d89d9443af93",
       "name": "Kazdy den o 23:40",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -42,7 +42,7 @@
           }
         }
       },
-      "id": "c607ce9b-c13a-4e7d-ab31-76c4bc4d4b5a",
+      "id": "66ea1046-2f7b-4303-98eb-0c95cbd52a74",
       "name": "Pouzivatelia",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -61,7 +61,7 @@
       "parameters": {
         "jsCode": "// aktívni používatelia s vlastným hárkom\nconst videne = new Set();\nreturn $input.all().map((i) => i.json).filter((r) => {\n  const id = String(r.sheet_id || '').trim();\n  if (!id || videne.has(id) || r.aktivny === false || String(r.aktivny).toUpperCase() === 'FALSE') return false;\n  videne.add(id);\n  return true;\n}).map((r) => ({ json: { sheet_id: String(r.sheet_id).trim() } }));"
       },
-      "id": "460fbbea-5e98-4c39-9df3-6619d2e63166",
+      "id": "dc0197e3-e221-4ffe-b4c8-96cd9f47053d",
       "name": "Aktivni s harkom",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -74,7 +74,7 @@
       "parameters": {
         "options": {}
       },
-      "id": "b5f60c76-b277-4532-b376-0b8bb2e1ef06",
+      "id": "bd92c79b-15e5-4d2a-93d2-669439ffbdb4",
       "name": "Po jednom",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
@@ -104,7 +104,7 @@
           }
         }
       },
-      "id": "58496525-1ba2-40d9-b5d1-38ab2342f9e1",
+      "id": "1ecf0776-870d-4ab3-9f44-bb8da953e5a3",
       "name": "Ucty",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -125,7 +125,7 @@
       "parameters": {
         "jsCode": "// Spočíta majetok zo záložky Účty. Ak niektorý účet nemá prepočet na Kč (napr. sa nenačítal kurz), deň sa radšej vynechá.\nconst num = (v) => {\n  if (typeof v === 'number') return v;\n  const n = parseFloat(String(v ?? '').replace(/[\\s\\u00a0]/g, '').replace(/Kč|€/g, '').replace(',', '.'));\n  return Number.isFinite(n) ? n : null;\n};\nconst sheet_id = $('Po jednom').first().json.sheet_id;\nconst ucty = $input.all().map((i) => i.json).filter((r) => r && !r.error && String(r['Účet'] || '').trim() && String(r['Mena'] || '').trim() && !/^spolu/i.test(String(r['Účet']).trim()));\nconst stavy = {};\nlet uplne = ucty.length > 0;\nfor (const r of ucty) {\n  const mena = String(r['Mena']).trim().toUpperCase();\n  const czk = num(r['Aktuálny stav v CZK']) ?? (mena === 'CZK' ? num(r['Aktuálny stav']) : null);\n  if (czk == null) { uplne = false; break; }\n  stavy[String(r['Účet']).trim()] = Math.round(czk * 100) / 100;\n}\nif (!uplne) return [];\nreturn [{ json: { sheet_id, datum: $now.setZone('Europe/Prague').toFormat('yyyy-MM-dd'), majetok_czk: Math.round(Object.values(stavy).reduce((s, x) => s + x, 0) * 100) / 100, ucty: JSON.stringify(stavy) } }];"
       },
-      "id": "d53bfa6d-3677-49f4-9fa6-8f659dec5982",
+      "id": "f0175abf-34c5-40f9-9593-ac9ce04d1c36",
       "name": "Spocitat majetok",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -160,7 +160,7 @@
         },
         "options": {}
       },
-      "id": "6ce0ce64-5b29-497f-8be7-3a2d23e8ebae",
+      "id": "f7983793-0f7a-4e05-a9ef-66bcbc4f9dd4",
       "name": "Je co ulozit?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -247,7 +247,7 @@
         },
         "options": {}
       },
-      "id": "a9979b21-862d-4c9f-a012-f4ec25248e83",
+      "id": "b88e8ff5-2973-4fad-8cd2-23b2c4c6831c",
       "name": "Ulozit stav dna",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
