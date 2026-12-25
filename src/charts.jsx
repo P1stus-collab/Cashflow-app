@@ -273,7 +273,7 @@ export function TokGraf({ tok, farby }) {
 }
 
 // Skutocny vyvoj majetku; useky, ktore zacinaju odhadom, su ciarkovane.
-export function MajetokHistoriaGraf({ body, vyska = 230 }) {
+export function MajetokHistoriaGraf({ body, vyska = 230, nazov = 'Majetok', sirkaPopisu = 34 }) {
   const [hover, setHover] = useState(null);
   const [ref, W] = useSirka();
   const H = vyska, L = 56, R = 16, T = 14, B = 28;
@@ -285,12 +285,12 @@ export function MajetokHistoriaGraf({ body, vyska = 230 }) {
   const y = (v) => T + (H - T - B) * (1 - (v - min) / (max - min));
   const dielov = [5, 4, 3].find((n) => Number.isInteger((max / n) / 10 ** Math.floor(Math.log10(max / n)))) || 2; // okruhle popisky osi
   const ticks = min < 0 ? [min, 0, max / 2, max] : Array.from({ length: dielov + 1 }, (_, i) => (max * i) / dielov);
-  const kazdy = Math.ceil(34 / krok);
+  const kazdy = Math.ceil(sirkaPopisu / krok);
   const h = hover != null ? body[hover] : null;
   const posl = body.length - 1;
   return (
     <div className="graf" ref={ref}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Vývoj majetku: ${body.map((b) => `${b.popis} ${kc(b.stav)}`).join(', ')}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${nazov}, vývoj: ${body.map((b) => `${b.popis} ${kc(b.stav)}`).join(', ')}`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#B7BCC5' : '#E6E8EC'} />
@@ -303,7 +303,7 @@ export function MajetokHistoriaGraf({ body, vyska = 230 }) {
         ))}
         {h && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#8A909A" />}
         {body.map((b, i) => (i === posl || i === hover) && <circle key={i} cx={x(i)} cy={y(b.stav)} r="5" fill={FARBA_PRIJEM} stroke="#fff" strokeWidth="2" />)}
-        {body.map((b, i) => (posl - i) % kazdy === 0 && <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className={i === posl ? 'osa aktivna' : 'osa'}>{b.label}</text>)}
+        {body.map((b, i) => (posl - i) % kazdy === 0 && <text key={i} x={i === posl && sirkaPopisu > 34 ? W : x(i)} y={H - 8} textAnchor={i === posl && sirkaPopisu > 34 ? 'end' : 'middle'} className={i === posl ? 'osa aktivna' : 'osa'}>{b.label}</text>)}
         {body.map((b, i) => (
           <rect key={i} x={x(i) - krok / 2} y={0} width={krok} height={H} fill="transparent"
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(hover === i ? null : i)} />
@@ -312,7 +312,7 @@ export function MajetokHistoriaGraf({ body, vyska = 230 }) {
       {h && (
         <div className="tooltip" style={{ left: `${Math.min(Math.max(x(hover), 110), W - 110)}px` }}>
           <b>{h.popis}</b>
-          <span>Majetok <b>{kc(h.stav)}</b></span>
+          <span>{nazov} <b>{kc(h.stav)}</b></span>
           {h.odhad && <span className="tt-typ">odhad</span>}
         </div>
       )}
