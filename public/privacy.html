@@ -16,19 +16,29 @@
 
 <h2>Aké údaje aplikácia používa</h2>
 <ul>
-  <li><b>Google účet:</b> pri prihlásení cez Google aplikácia dostane iba tvoj e-mail a meno. Slúži to len na overenie, kto si, a na nájdenie tvojej tabuľky.</li>
-  <li><b>Google Sheets:</b> aplikácia číta a zapisuje iba do tvojej vlastnej tabuľky s cashflow (výdavky, príjmy, účty, rozpočty).</li>
-  <li><b>Fotky bločkov:</b> odfotený bloček sa pošle na spracovanie umelej inteligencii (Google Gemini), aby sa z neho prečítali položky. Fotka sa neukladá.</li>
+  <li><b>Google účet:</b> pri prihlásení cez Google aplikácia dostane tvoj e-mail, meno a profilový obrázok. Slúžia na overenie, kto si, a na nájdenie tvojej tabuľky.</li>
+  <li><b>Google Sheets:</b> aplikácia číta a zapisuje do tabuľky s tvojím cashflow (výdavky, príjmy, presuny, účty, rozpočty a ciele).</li>
+  <li><b>Fotky bločkov a správy asistentovi:</b> posielajú sa na spracovanie umelej inteligencii Google Gemini. Aby asistent vedel odpovedať na otázky, dostane aj údaje z tvojej tabuľky.</li>
+  <li><b>Banka a investície:</b> len ak sú tvoje účty napojené. Transakcie, zostatky a investície vtedy prichádzajú cez službu Synci, iba na čítanie. Aplikácia nevie posielať platby ani obchodovať. Na určenie kategórie sa popis platby posiela do Google Gemini, čísla účtov sa z neho predtým odstránia.</li>
+  <li><b>Telegram:</b> len ak ho používaš na zapisovanie alebo pripomienky. Správy vtedy prechádzajú aj cez Telegram.</li>
 </ul>
 
 <h2>Kde sú údaje uložené</h2>
-<p>Všetky údaje ostávajú v Google tabuľke v Google Drive vlastníka. Aplikácia nemá vlastnú databázu a údaje nepredáva ani nezdieľa s tretími stranami.</p>
+<ul>
+  <li><b>Google tabuľka:</b> hlavné miesto, kde sú tvoje záznamy.</li>
+  <li><b>Server správcu aplikácie (n8n):</b> spracúva požiadavky aplikácie. Ukladá denný stav majetku a pri napojených účtoch aj prehľad investícií a zoznam už spracovaných platieb. V technických záznamoch o behu môžu dočasne ostať aj odoslané údaje vrátane fotiek a správ. Prístup k nim má správca.</li>
+  <li><b>Tvoje zariadenie:</b> prehliadač si pamätá prihlásenie a posledné načítané údaje, aby sa aplikácia otvorila rýchlo aj bez internetu.</li>
+</ul>
 
-<h2>Zrušenie prístupu</h2>
-<p>Prístup aplikácie k Google účtu môžeš kedykoľvek zrušiť na <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Údaje v tabuľke môžeš kedykoľvek upraviť alebo zmazať.</p>
+<h2>Komu sa údaje posielajú</h2>
+<p>Údaje sa nepredávajú a nepoužívajú na reklamu. Dostanú sa len k službám, ktoré aplikácia potrebuje na fungovanie: Google (prihlásenie, tabuľky, Gemini), Vercel (prevádzka webu) a podľa toho, čo používaš, Synci a Telegram. Tieto služby ich spracúvajú podľa vlastných podmienok.</p>
+
+<h2>Zrušenie prístupu a zmazanie údajov</h2>
+<p>Prihlásenie cez Google môžeš kedykoľvek zrušiť na <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Záznamy v tabuľke môžeš upraviť alebo zmazať. O zmazanie údajov na serveri alebo o odpojenie banky požiadaj správcu aplikácie.</p>
 
 <h2>Kontakt</h2>
 <p>Otázky k údajom smeruj na správcu aplikácie (e-mail uvedený pri prihlásení cez Google).</p>
+<p>Naposledy upravené 25. decembra 2026.</p>
 <p><a href="/">← Späť do aplikácie</a></p>
 </body>
 </html>
