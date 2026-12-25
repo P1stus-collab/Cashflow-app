@@ -602,3 +602,6 @@ dialog.uprava { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .stlpec { gap: 16px; flex-basis: 100%; }
   .grafy-hlavicka .segment.tesny button { flex: 1 1 auto; padding: 8px 2px; font-size: 13px; }
 }
+
+.kat-zoradenie { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--ciara); font-size: 14px; color: var(--text2); }
+@media (max-width: 760px) { .kat-zoradenie .segment { display: flex; width: 100%; } }
