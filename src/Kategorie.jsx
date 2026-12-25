@@ -18,6 +18,7 @@ export const PALETA = ['#1D4ED8', '#EA7A2E', '#0F8A7E', '#8B5CF6', '#E3B341', '#
 const KLUC_FARBY = 'cf-farby-kategorii';
 const KLUC_VYPLATA = 'cf-den-vyplaty';
 const KLUC_OBDOBIE = 'cf-obdobie-kategorii';
+const KLUC_ZORADENIE = 'cf-zoradenie-platieb';
 const citaj = (k, z) => { try { return JSON.parse(localStorage.getItem(k)) ?? z; } catch { return z; } };
 const zapis = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sukromny rezim */ } };
 
@@ -48,6 +49,7 @@ export default function Kategorie({ data, onZapisane }) {
   const [farby, setFarby] = useState(() => citaj(KLUC_FARBY, {}));
   const [vybrana, setVybrana] = useState(null);
   const [zmazane, setZmazane] = useState(new Set());
+  const [zoradenie, setZoradenie] = useState(() => citaj(KLUC_ZORADENIE, 'datum'));
   const [hladaj, setHladaj] = useState('');
   const [sprava, setSprava] = useState(null);
   // po obnoveni dat sa cisla riadkov posunu -> skryvanie zmazanych uz netreba
@@ -65,7 +67,7 @@ export default function Kategorie({ data, onZapisane }) {
   const poradie = [...new Set([...(data.zoznamKategorii || []), ...Object.keys(rozpocty), ...vsetky.map((p) => p.kategoria)])];
   const nazvy = [...new Set([...(data.zoznamKategorii || []), ...Object.keys(rozpocty), ...polozky.map((p) => p.kategoria)])];
   const kategorie = nazvy.map((k) => {
-    const pol = polozky.filter((p) => p.kategoria === k).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
+    const pol = polozky.filter((p) => p.kategoria === k).sort((a, b) => (zoradenie === 'suma' ? b.suma - a.suma : 0) || String(a.datum || '').localeCompare(String(b.datum || '')));
     const zaplatene = pol.filter((p) => p.zaplatene).reduce((s, p) => s + p.suma, 0);
     const caka = pol.filter((p) => !p.zaplatene).reduce((s, p) => s + p.suma, 0);
     const mesacny = rozpocty[k] || 0;
@@ -164,6 +166,16 @@ export default function Kategorie({ data, onZapisane }) {
                     <FarbaVyber farba={k.farba} nazov={k.nazov} onZmena={(f) => nastavFarbu(k.nazov, f)} />
                   </div>
                   {k.pol.length === 0 && <p className="prazdne">Žiadne platby.</p>}
+                  {k.pol.length > 1 && (
+                    <div className="kat-zoradenie">
+                      <span>Zoradiť platby</span>
+                      <div className="segment" role="group" aria-label="Zoradiť platby">
+                        {[['datum', 'Podľa dátumu'], ['suma', 'Od najväčšej']].map(([id, n]) => (
+                          <button key={id} type="button" aria-pressed={zoradenie === id} onClick={() => { setZoradenie(id); zapis(KLUC_ZORADENIE, id); }}>{n}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {k.pol.map((p, i) => (
                     <div key={i} className="riadok">
                       <span>
