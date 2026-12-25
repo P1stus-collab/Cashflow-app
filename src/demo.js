@@ -50,6 +50,7 @@ export function demoPrehlad() {
       { mesiac: i + 1, datum: d(2, i + 1), z: 'Osobný účet', na: 'Sporiaci účet', suma: 3000, vykonane: true },
     ]).flat(),
     majetokHistoria: [5, 4, 3, 2, 1].filter((i) => mes - i >= 1).map((i) => ({ datum: d(28, mes - i), majetok: 236700 - i * 14000 + (i % 2) * 5000 })),
+    investicie: demoInvesticie(),
     prijmyRok: demoPrijmy(),
     planovane: demoPlan,
     posledne: [
@@ -59,6 +60,16 @@ export function demoPrehlad() {
       { datum: d(Math.max(1, dnes.getDate() - 4)), popis: 'Kaufland', kategoria: 'Jedlo', zdroj: 'Bloček', suma: 1485.9, poloziek: 14 },
     ],
   };
+}
+
+function demoInvesticie() {
+  const pred = (n) => { const x = new Date(rok, mes - 1, dnes.getDate() - n, 12); return x.toISOString().slice(0, 10); };
+  const poz = (symbol, nazov, druh, kusy, mena, cena, nakup, kurz) => ({ symbol, nazov, druh, kusy, mena, cena, hodnota: kusy * cena, czk: kusy * cena * kurz, nakup, ziskCzk: (cena - nakup) * kusy * kurz, ziskPct: (cena / nakup - 1) * 100 });
+  const pozicie = [poz('VWCE.DE', 'Vanguard FTSE All-World UCITS ETF', 'ETF', 14, 'EUR', 142.3, 126.1, 24.45), poz('KO', 'The Coca-Cola Company', 'STOCK', 9.5, 'USD', 71.2, 64.4, 22.9), poz('NKE', 'NIKE, Inc.', 'STOCK', 1.8, 'USD', 63.1, 78.5, 22.9)];
+  const czk = pozicie.reduce((s, p) => s + p.czk, 0);
+  return { hodnota: czk / 24.45, mena: 'EUR', czk, stavK: dnes.toISOString(), pozicie,
+    obchody: [{ datum: pred(6), typ: 'BUY', symbol: 'KO', nazov: 'The Coca-Cola Company', kusy: 2, suma: 141.8, mena: 'USD' }],
+    historia: Array.from({ length: 21 }, (_, i) => ({ datum: pred(20 - i), czk: i === 20 ? czk : czk * (0.94 + i * 0.003 + (i % 3) * 0.005) })) };
 }
 
 // naplanovane platby na rok dopredu (ako riadky v harku)

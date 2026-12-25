@@ -4108,6 +4108,85 @@
       "parameters": {
         "jsCode": "// Pre kalendár platieb pridá do dát nezaplatené a neprijaté riadky aj po konci roka (najstaršie 60 dní po termíne).\n// Keď sa niečo pokazí, prehľad odíde bez nich.\nconst vstup = $input.first().json;\ntry {\n  const { dnes, kurzy } = vstup.data;\n  const num = (v) => (typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[^\\d,.-]/g, '').replace(',', '.')) || 0);\n  const r2 = (n) => Math.round(n * 100) / 100;\n  const ano = (v) => v === true || String(v).toUpperCase() === 'TRUE';\n  const datumIso = (v) => {\n    const s = String(v ?? '').trim();\n    const m = s.match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})/);\n    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : (s.match(/^\\d{4}-\\d{2}-\\d{2}/) || [null])[0];\n  };\n  const OPAK = { 'mesačne': 'mesacne', 'týždenne': 'tyzdenne', 'štvrťročne': 'stvrtrocne', 'ročne': 'rocne', raz: 'raz' };\n  const od = new Date(Date.parse(dnes) - 60 * 86400000).toISOString().slice(0, 10);\n  const polozky = (uzol, typ) => $(uzol).all().map(({ json: x }) => {\n    const prijem = typ === 'prijem';\n    const datum = datumIso(x['Dátum']);\n    const popis = String(x[prijem ? 'Popis / zdroj príjmu' : 'Popis / položky'] || x['Kategória'] || '').trim();\n    if (!datum || datum < od || !popis || ano(x[prijem ? 'Prijaté?' : 'Zaplatené?'])) return null;\n    const mena = String(x[prijem ? 'Mena' : 'Mena platby'] || '').trim().toUpperCase() || 'CZK';\n    const povodna = num(x[prijem ? 'Suma' : 'Suma platby']);\n    const maCzk = x['Suma v CZK'] !== '' && x['Suma v CZK'] != null;\n    const o = String(x['Poznámka'] || '').match(/opakovanie: (\\S+)/);\n    return { typ, datum, popis, kategoria: prijem ? null : x['Kategória'] || 'Ostatné', suma: r2(maCzk ? num(x['Suma v CZK']) : povodna * (kurzy[mena] || 0)),\n      mena, sumaPovodna: r2(povodna), ucet: x['Účet'] || '', dlh: x['Dlh (ak splátka)'] || null, opakovanie: (o && OPAK[o[1]]) || null, riadok: x.row_number, riadky: [x.row_number] };\n  }).filter(Boolean);\n  const planovane = [...polozky('Prehlad - Vydavky', 'vydavok'), ...polozky('Prehlad - Prijmy', 'prijem')].sort((a, b) => a.datum.localeCompare(b.datum));\n  return [{ json: { ...vstup, data: { ...vstup.data, planovane } } }];\n} catch (e) {\n  return [{ json: vstup }];\n}\n"
       }
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cashflow_investicie_pozicie"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sheet_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "61feaa75-928f-4ffc-ab3b-02c8bc640966",
+      "name": "Prehlad - Investicie",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        19364,
+        14724
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "cashflow_investicie_hodnota"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sheet_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Najst pouzivatela').first().json.sheetId }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "18ff52a6-acdb-481f-af96-c924f86a3c20",
+      "name": "Prehlad - Investicie historia",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        19584,
+        14724
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pre obrazovku Investície pridá do dát pozície u brokera a vývoj ich hodnoty (tabuľky plní import z banky).\n// Riadky sú viazané na hárok používateľa. Kto brokera nemá alebo sa niečo nenačíta, dostane prehľad bez toho.\nconst vstup = $('Prehlad - kalendar platieb').first().json;\ntry {\n  const sheetId = $('Najst pouzivatela').first().json.sheetId;\n  const moje = (uzol) => $(uzol).all().map((i) => i.json).filter((x) => x && x.sheet_id && x.sheet_id === sheetId);\n  const s = moje('Prehlad - Investicie')[0];\n  if (!s) return [{ json: vstup }];\n  const historia = moje('Prehlad - Investicie historia').filter((x) => x.datum && typeof x.hodnota_czk === 'number')\n    .map((x) => ({ datum: x.datum, czk: x.hodnota_czk })).sort((a, b) => a.datum.localeCompare(b.datum));\n  const investicie = { hodnota: s.hodnota, mena: s.mena, czk: s.hodnota_czk, stavK: s.stav_k, pozicie: JSON.parse(s.pozicie), obchody: JSON.parse(s.obchody || '[]'), historia };\n  return [{ json: { ...vstup, data: { ...vstup.data, investicie } } }];\n} catch (e) {\n  return [{ json: vstup }];\n}\n"
+      },
+      "id": "61fd25c0-f9e5-4b68-888b-a42f61dad047",
+      "name": "Prehlad - doplnit investicie",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19804,
+        14724
+      ]
     }
   ],
   "pinData": {},
@@ -5835,6 +5914,39 @@
       ]
     },
     "Prehlad - kalendar platieb": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - Investicie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Investicie": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - Investicie historia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - Investicie historia": {
+      "main": [
+        [
+          {
+            "node": "Prehlad - doplnit investicie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prehlad - doplnit investicie": {
       "main": [
         [
           {

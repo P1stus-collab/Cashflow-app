@@ -24,7 +24,7 @@ const TABY = [
 
 function tabZAdresy() {
   const t = location.hash.slice(1);
-  if (t === 'prognoza' || t === 'kalendar') return t; // pohlady v zalozkach Grafy a Platby
+  if (t === 'prognoza' || t === 'investicie' || t === 'kalendar') return t; // pohlady v zalozkach Grafy a Platby
   return TABY.some((x) => x.id === t) ? t : 'prehlad';
 }
 
@@ -82,7 +82,7 @@ export default function App() {
     nacitaj();
   }, [nacitaj, odhlasit]);
 
-  const tabMenu = tab === 'prognoza' ? 'grafy' : tab === 'kalendar' ? 'platby' : tab;
+  const tabMenu = tab === 'prognoza' || tab === 'investicie' ? 'grafy' : tab === 'kalendar' ? 'platby' : tab;
 
   if (!user) return <Login onLogin={(u) => { setLoginSprava(null); const z = ulozeneData(u.email); setUlozene(z); setData(z?.data ?? null); setUser(u); }} sprava={loginSprava} />;
 
@@ -140,7 +140,7 @@ export default function App() {
         ) : tab === 'ciele' ? (
           <Ciele data={data} onZapisane={poZapise} />
         ) : tabMenu === 'grafy' ? (
-          <Grafy data={data} prognoza={tab === 'prognoza'} onTab={setTab} />
+          <Grafy data={data} pohlad={tab} onTab={setTab} />
         ) : (
           <Platby data={data} kalendar={tab === 'kalendar'} onTab={setTab} onZapisane={poZapise} />
         )}

@@ -163,3 +163,9 @@ Nastavenie (raz):
    Celý súbor cez bežiaci workflow neimportuj, v n8n sú aj novšie úpravy.
 
 Bez týchto krokov grafy fungujú tiež, len bez vetiev investícií a sporenia a s odhadom namiesto uloženej histórie.
+
+## Investície v appke (broker)
+* Obrazovka **Grafy → Investície** ukazuje hodnotu účtu u brokera, pozície so ziskom od nákupu, vývoj hodnoty a obchody za 30 dní. Vidí ju len ten, kto má v tabuľke pozícií vlastný riadok.
+* Dáta pripravuje workflow *Cashflow - Banka (Synci)* každé 3 hodiny. Ukladá ich do data tables **cashflow_investicie_pozicie** (`sheet_id`, `hodnota`, `mena`, `hodnota_czk`, `stav_k`, `pozicie`, `obchody`; pozície a obchody sú JSON text) a **cashflow_investicie_hodnota** (`sheet_id`, `datum`, `hodnota`, `mena`, `hodnota_czk`, `stav_k`; jeden riadok na deň).
+* V hlavnom workflowe ich do odpovede pridávajú uzly *Prehlad - Investicie* → *Prehlad - Investicie historia* → *Prehlad - doplnit investicie* (`data.investicie`).
+* Obchody sa nikdy nezapisujú do Výdavkov ani Príjmov.

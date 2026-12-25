@@ -586,3 +586,19 @@ dialog.uprava { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .kp-den-suma { display: none; }
 }
 @media (max-width: 370px) { .kat-karta .kat-podiel { display: none; } .kat-cisla { grid-template-columns: auto; } }
+
+/* --- Investície --- */
+.pozicia { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 8px 0; font-size: 15px; }
+.pozicia > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.pozicia small { font-size: 13px; color: var(--text3); }
+.pozicia .pozicia-suma { align-items: flex-end; white-space: nowrap; }
+.pozicia small.zisk { color: #15803D; }
+.pozicia small.strata { color: #B42318; }
+.pozicia-pruh { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+.pozicia-pruh .progres { flex: 1; }
+.pozicia-podiel { text-align: right; width: 40px; }
+.stlpec { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+@media (max-width: 860px) {
+  .stlpec { gap: 16px; flex-basis: 100%; }
+  .grafy-hlavicka .segment.tesny button { flex: 1 1 auto; padding: 8px 2px; font-size: 13px; }
+}

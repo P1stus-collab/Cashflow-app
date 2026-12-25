@@ -5,12 +5,14 @@ import { tokPenazi, kalendar, vyvojMajetku, skladbaMajetku } from './grafy-data'
 import { farbyKategorii } from './Kategorie';
 import { Karta } from './Prehlad';
 import Prognoza from './Prognoza';
+import Investicie from './Investicie';
 import Pas, { Bilancia } from './Pas';
 
 const POHLADY = [
   { id: 'tok', nazov: 'Tok' },
   { id: 'kalendar', nazov: 'Kalendár' },
   { id: 'majetok', nazov: 'Majetok' },
+  { id: 'investicie', nazov: 'Investície' },
   { id: 'prognoza', nazov: 'Prognóza' },
 ];
 
@@ -27,28 +29,32 @@ function useMobil() {
 }
 
 // Na PC su grafy pod sebou na jednej stranke, na mobile sa prepinaju.
-export default function Grafy({ data, prognoza, onTab }) {
+export default function Grafy({ data, pohlad: adresa, onTab }) {
   const mobil = useMobil();
   const teraz = data.tentoMesiac.mesiac;
   const [graf, setGraf] = useState('tok');
   const [mesiac, setMesiac] = useState(teraz);
-  const pohlad = prognoza ? 'prognoza' : graf;
+  // Prognoza a Investicie maju vlastnu adresu; Investicie vidi len ten, kto ma pripojeneho brokera
+  const prognoza = adresa === 'prognoza', investicie = adresa === 'investicie' && !!data.investicie;
+  const pohlad = prognoza ? 'prognoza' : investicie ? 'investicie' : graf;
   const vyber = (id) => {
-    if (id !== 'prognoza') setGraf(id);
-    if ((id === 'prognoza') !== prognoza) onTab(id === 'prognoza' ? 'prognoza' : 'grafy');
+    const vlastna = id === 'prognoza' || id === 'investicie';
+    if (!vlastna) setGraf(id);
+    const ciel = vlastna ? id : 'grafy';
+    if (ciel !== adresa) onTab(ciel);
   };
-  const volby = mobil ? POHLADY : [{ id: 'tok', nazov: 'Grafy' }, { id: 'prognoza', nazov: 'Prognóza' }];
-  const vidno = (id) => !prognoza && (!mobil || graf === id);
+  const volby = (mobil ? POHLADY : [{ id: 'tok', nazov: 'Grafy' }, ...POHLADY.slice(3)]).filter((v) => v.id !== 'investicie' || data.investicie);
+  const vidno = (id) => !prognoza && !investicie && (!mobil || graf === id);
   const farby = farbyKategorii(data);
 
   return (
     <>
       <div className="obsah grafy-hlavicka">
-        <div className="segment" role="group" aria-label="Druh grafu">
-          {volby.map((v) => <button key={v.id} aria-pressed={mobil ? pohlad === v.id : (v.id === 'prognoza') === prognoza} onClick={() => vyber(v.id)}>{v.nazov}</button>)}
+        <div className={`segment${mobil && volby.length > 4 ? ' tesny' : ''}`} role="group" aria-label="Druh grafu">
+          {volby.map((v) => <button key={v.id} aria-pressed={pohlad === v.id || (!mobil && v.id === 'tok' && pohlad === graf)} onClick={() => vyber(v.id)}>{v.nazov}</button>)}
         </div>
       </div>
-      {prognoza ? <Prognoza data={data} /> : !data.vydavkyRok ? (
+      {prognoza ? <Prognoza data={data} /> : investicie ? <Investicie inv={data.investicie} /> : !data.vydavkyRok ? (
         <div className="obsah"><Karta><p className="prazdne">Na grafy treba novšiu verziu n8n workflow.</p></Karta></div>
       ) : (
         <div className="obsah">
